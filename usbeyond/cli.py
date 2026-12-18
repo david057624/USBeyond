@@ -56,7 +56,7 @@ def main(argv: list[str] | None = None) -> int:
             if args.json:
                 path = Path(args.json)
                 path.parent.mkdir(parents=True, exist_ok=True)
-                path.write_text(rendered + "\\n", encoding="utf-8")
+                path.write_text(rendered + "\n", encoding="utf-8")
                 print(f"Review report saved to: {path}")
             return 0
         except (OSError, ValueError) as exc:
@@ -69,7 +69,7 @@ def main(argv: list[str] | None = None) -> int:
         if output:
             path = Path(output)
             path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_text(json.dumps(report, indent=2) + "\\n", encoding="utf-8")
+            path.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
             print(f"Full JSON report saved to: {path}")
         return 0
     except (OSError, RuntimeError, ValueError) as exc:
