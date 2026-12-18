@@ -1,0 +1,58 @@
+"""Command-line interface for USBeyond."""
+from __future__ import annotations
+
+import argparse
+import json
+from pathlib import Path
+
+from .profiles import get_profile
+from .scanner import filtered_devices, scan_usb
+
+
+def _print_profile() -> None:
+    print(json.dumps(get_profile(), indent=2))
+
+
+def _print_scan(report: dict, include_all: bool) -> None:
+    devices = filtered_devices(report, include_all)
+    print(f"USBeyond scan: {report['device_count']} USB device(s) detected; {len(devices)} shown.")
+    if not devices:
+        print("No likely Apple/iPhone/DFU/Recovery devices found.")
+        print("Tip: use --all to see every USB device reported by the operating system.")
+        return
+    for index, device in enumerate(devices, 1):
+        vid = device.get("vendor_id") or "????"
+        pid = device.get("product_id") or "????"
+        status = device.get("status") or "unknown"
+        print(f"{index}. {device.get('name') or 'Unknown'}  VID:PID {vid}:{pid}  [{status}]")
+        if device.get("likely_apple_related") and vid == "05AC":
+            print("   Apple vendor ID match.")
+    print("Note: host inventory is not proof of device identity or exploitability.")
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(prog="usbeyond", description="Read-only USB reconnaissance for Apple-device research.")
+    sub = parser.add_subparsers(dest="command")
+    sub.add_parser("profile", help="show the initial iPhone 13 mini / A15 profile")
+    scan_parser = sub.add_parser("scan", help="inventory USB devices")
+    scan_parser.add_argument("--all", action="store_true", help="show all devices, not only likely Apple-related matches")
+    scan_parser.add_argument("--json", metavar="PATH", help="also save the full report as JSON")
+    args = parser.parse_args(argv)
+
+    command = args.command or "scan"
+    if command == "profile":
+        _print_profile()
+        return 0
+    try:
+        report = scan_usb()
+        _print_scan(report, getattr(args, "all", False))
+        output = getattr(args, "json", None)
+        if output:
+            path = Path(output)
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(json.dumps(report, indent=2) + "\\n", encoding="utf-8")
+            print(f"Full JSON report saved to: {path}")
+        return 0
+    except (OSError, RuntimeError, ValueError) as exc:
+        print(f"USB scan failed: {exc}")
+        return 1
