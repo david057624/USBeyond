@@ -5,56 +5,73 @@ Research framework for investigating USB-connected Apple devices and boot/restor
 **Initial target:** iPhone 13 mini — A15 / T8110 / CPID 0x8110 / D16AP.  
 **Long-term direction:** modular support for later Apple silicon generations (A16 and beyond).
 
-> **Status: early research / read-only prototype.** USBeyond currently inventories devices exposed by the host operating system. It is not an exploit, jailbreak, bootrom tool, restore tool, or downgrade utility.
+> **Status: early research / read-only prototype.** USBeyond is not an exploit, jailbreak, restore tool, or downgrade utility.
 
-## What is here
+## Included
 
-- A small Python USB inventory scanner for Windows and Linux.
-- A first-generation A15 device profile.
-- Concise terminal output and optional JSON reports.
-- Basic tests and research notes.
+- Windows/Linux read-only USB inventory scanner.
+- A15 / T8110 device profile.
+- Desktop GUI (Windows packaging script included).
+- Offline IPSW BuildManifest inspector for iPhone14,4.
+- JSON diagnostic reports.
+- Optional add-on layout with a disabled jailbreak-research scaffold.
+- Research scope, downgrade requirements, and roadmap.
 
 ## Requirements
 
 - Python 3.10 or newer.
-- Windows 10/11: PowerShell (included with Windows).
-- Linux: `lsusb` from the `usbutils` package.
+- Windows 10/11: PowerShell and Tkinter (included with standard Python).
+- Linux: lsusb from the usbutils package; Tkinter package may need to be installed by the distribution.
+- Optional: PyInstaller to package the Windows desktop app.
 
-No third-party Python packages are required.
+No third-party packages are needed for the core application.
 
-## Run
+## Windows desktop app
 
-From the repository root:
+Run from the repository root:
+
+```powershell
+py usbeyond_gui.py
+```
+
+To build a standalone Windows desktop executable:
+
+```powershell
+Set-ExecutionPolicy -Scope Process Bypass
+.\\build_windows.ps1
+```
+
+The executable is created under dist\\USBeyond.
+
+## Command line
 
 ```powershell
 py -m usbeyond
 py -m usbeyond profile
-py -m usbeyond scan
 py -m usbeyond scan --all
 py -m usbeyond scan --json reports/usb-scan.json
 ```
 
-On Linux, use `python3 -m usbeyond` with the same arguments.
+On Linux, use python3 instead of py. The GUI can also be started with python3 usbeyond_gui.py.
 
-The default scan shows likely Apple/iPhone/DFU/Recovery matches only. `--all` includes every USB device reported by the host. JSON output can be saved for later comparison.
+## IPSW inspection
 
-## Current limits
+Use the GUI's **Inspect IPSW** button to select a local IPSW. The inspector reads BuildManifest.plist and reports the product version, build number, and matching iPhone14,4 BuildIdentity entries. It does not contact Apple or determine whether a build is currently signed.
 
-The scanner uses operating-system inventory interfaces only. It does **not** send USB control, bulk, or interrupt transfers; access device memory; exploit a vulnerability; alter boot state; or communicate with Apple's signing services. A device name containing “DFU” is not proof that the connected device is the target iPhone.
+A matching BuildIdentity is not restore authorization. A valid personalized ticket, signing status, SEP/baseband compatibility, and a viable restore path are separate requirements.
 
-A successful USB inventory also does not imply that a device can be booted, restored, downgraded, or made to accept unsigned firmware. Those are separate research problems.
+## Add-ons and IPA
 
-## Project layout
+Optional future capabilities are kept separate from the base app. The jailbreak-research add-on is currently documentation/metadata only and disabled; it contains no exploit. An iOS IPA is planned only as a companion for viewing reports and research notes. It cannot perform the desktop's USB-host functions merely by being installed on an iPhone.
 
-- `usbeyond/` — scanner, CLI, and chip profile data.
-- `tests/` — small standard-library test suite.
-- `docs/` — scope, safety boundaries, and research roadmap.
-- `reports/` — destination for local scan reports (kept empty in Git).
+## Safety and current limitations
 
-## Development
+The scanner uses OS inventory only. It does not send raw USB transfers, access device memory, exploit vulnerabilities, change boot state, or restore firmware. A generic device label containing “DFU” is not proof that it is the target iPhone.
+
+USBeyond currently has no demonstrated A15 bootrom exploit, jailbreak, restore-signing bypass, or downgrade implementation. See docs/DOWNGRADE_REALITY.md before drawing conclusions about iOS 17.3.1.
+
+## Tests
 
 ```powershell
 py -m unittest discover -s tests -v
 ```
-
-Contributions should keep chip-specific knowledge in profiles and host/USB discovery code separate. Do not add unreviewed exploit payloads or destructive device operations.
