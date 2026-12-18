@@ -32,6 +32,8 @@ Repository contents at the time of review:
 
 5. **The shell wrapper's CPID argument is not passed to the Python program.** It prints the supplied CPID, but invokes the Python CLI without a CPID argument. This is another sign that the published end-to-end flow has not been checked carefully.
 
+6. **The cited USBLiter8 precedent does not establish A15 support.** Public technical reporting describes USBLiter8 as exploiting a Synopsys DWC2 USB-controller bug on A12/A13, with A14 and later outside that exploit path. USBurst instead claims a different DWC3 descriptor-parser flaw on A15. It supplies no evidence connecting that separate claim to USBLiter8 or validating the alleged A15 DWC3 issue. The README's CVE-2023-39578 reference is not accompanied by a vendor advisory, affected-version mapping, or Apple-specific analysis that substantiates the claimed exploit chain.
+
 ### Malware / destructive-behaviour review
 
 The reviewed source files contain no obvious remote downloader, network exfiltration, or shell command that installs persistence. `extract_key.py` reads a local memory-dump file and can write a derived key file. However, **USBurst is not safe to run**: its Python code deliberately sends vendor control transfers intended to write device memory and request execution. A lack of obvious malware does not make an unverified exploit safe.
@@ -76,6 +78,7 @@ Even a SecureROM code-execution primitive would not by itself make iOS 17.3.1 in
 - [USBurst Python implementation](https://github.com/failbr34k/USBurst/blob/main/dwc3_exploit_chain.py)
 - [USBurst C descriptor PoC](https://github.com/failbr34k/USBurst/blob/main/poc_usb_descriptor.c)
 - [A15 SecureROM notes](https://github.com/ncxcy/A15-SECUREROM-VULNS)
+- [Public USBLiter8 technical summary](https://thehackernews.com/2026/06/unpatchable-usbliter8-exploit-breaks.html)
 - [Apple Platform Security: A15 security protections](https://support.apple.com/en-gb/guide/security/sec8b776536b/1)
 
 ## Audit status
