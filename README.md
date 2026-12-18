@@ -1,27 +1,35 @@
 # USBeyond
 
-Research framework for investigating USB-connected Apple devices and boot/restore interfaces across newer Apple silicon generations.
+A PC-powered research project inspired by usbliter8, focused on investigating whether newer Apple devices can be booted or downgraded through a direct USB connection to an ordinary computer.
 
 **Initial target:** iPhone 13 mini — A15 / T8110 / CPID 0x8110 / D16AP.  
-**Long-term direction:** modular support for later Apple silicon generations (A16 and beyond).
+**Long-term direction:** modular support for additional Apple SoCs, added only when identifiers and techniques are verified.
 
-> **Status: early research / read-only prototype.** USBeyond is not an exploit, jailbreak, restore tool, or downgrade utility.
+> **Status: early research prototype.** USBeyond is not currently an exploit, bootrom payload loader, restore tool, or downgrade utility.
 
-## Included
+## Core project requirements
+
+- **The PC is the controller.** Connect the iPhone directly to the computer with a normal USB cable.
+- **No external hardware requirement.** No Raspberry Pi, Pico, RP2350, USB development board, or separate microcontroller is part of the intended design.
+- **Windows first.** Linux/Fedora support follows once the Windows workflow is reliable.
+- **A15 first.** The iPhone 13 mini is the first hardware target; later chips require their own verified profiles and research.
+- **Downgrade first.** The objective is a usbliter8-style tethered boot/downgrade research tool, not a new jailbreak project.
+- **Evidence-led development.** Distinguish working code from documented facts, unverified claims, and hypotheses.
+
+## Current components
 
 - Windows/Linux read-only USB inventory scanner.
 - A15 / T8110 device profile.
-- Desktop GUI (Windows packaging script included).
+- Windows desktop GUI.
 - Offline IPSW BuildManifest inspector for iPhone14,4.
 - JSON diagnostic reports.
-- Optional add-on layout with a disabled jailbreak-research scaffold.
-- Research scope, downgrade requirements, and roadmap.
+- Windows build workflow and automated tests.
 
 ## Requirements
 
 - Python 3.10 or newer.
 - Windows 10/11: PowerShell and Tkinter (included with standard Python).
-- Linux: lsusb from the usbutils package; Tkinter package may need to be installed by the distribution.
+- Linux: lsusb from the usbutils package; Tkinter may need to be installed by the distribution.
 - Optional: PyInstaller to package the Windows desktop app.
 
 No third-party packages are needed for the core application.
@@ -34,14 +42,14 @@ Run from the repository root:
 py usbeyond_gui.py
 ```
 
-To build a standalone Windows desktop executable:
+Build the Windows app:
 
 ```powershell
 Set-ExecutionPolicy -Scope Process Bypass
-.\\build_windows.ps1
+.\build_windows.ps1
 ```
 
-The executable is created under dist\\USBeyond.
+The executable folder is created under `dist\USBeyond`. A successful GitHub Actions build artifact is also available from the repository's Actions tab.
 
 ## Command line
 
@@ -52,23 +60,24 @@ py -m usbeyond scan --all
 py -m usbeyond scan --json reports/usb-scan.json
 ```
 
-On Linux, use python3 instead of py. The GUI can also be started with python3 usbeyond_gui.py.
+On Linux, use `python3` instead of `py`.
 
 ## IPSW inspection
 
-Use the GUI's **Inspect IPSW** button to select a local IPSW. The inspector reads BuildManifest.plist and reports the product version, build number, and matching iPhone14,4 BuildIdentity entries. It does not contact Apple or determine whether a build is currently signed.
+Use the GUI's **Inspect IPSW** button to select a local IPSW. The inspector reads `BuildManifest.plist` and reports the product version, build number, and matching iPhone14,4 BuildIdentity entries. It does not contact Apple or determine whether a build is currently signed.
 
 A matching BuildIdentity is not restore authorization. A valid personalized ticket, signing status, SEP/baseband compatibility, and a viable restore path are separate requirements.
 
-## Add-ons and IPA
+## Current limitations
 
-Optional future capabilities are kept separate from the base app. The jailbreak-research add-on is currently documentation/metadata only and disabled; it contains no exploit. An iOS IPA is planned only as a companion for viewing reports and research notes. It cannot perform the desktop's USB-host functions merely by being installed on an iPhone.
+The scanner currently uses operating-system inventory only. It does not issue raw USB transfers, access device memory, exploit vulnerabilities, change boot state, or restore firmware.
 
-## Safety and current limitations
+USBeyond currently has no demonstrated A15 BootROM exploit, payload loader, PC-level low-level USB transport, signing bypass, or downgrade implementation. In particular, ordinary USB enumeration is not equivalent to the low-level USB control needed by some BootROM exploits.
 
-The scanner uses OS inventory only. It does not send raw USB transfers, access device memory, exploit vulnerabilities, change boot state, or restore firmware. A generic device label containing “DFU” is not proof that it is the target iPhone.
-
-USBeyond currently has no demonstrated A15 bootrom exploit, jailbreak, restore-signing bypass, or downgrade implementation. See docs/DOWNGRADE_REALITY.md before drawing conclusions about iOS 17.3.1.
+See:
+- `docs/PC_ONLY_ARCHITECTURE.md`
+- `docs/DOWNGRADE_REALITY.md`
+- `docs/RESEARCH_SCOPE.md`
 
 ## Tests
 
