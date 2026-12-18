@@ -24,9 +24,9 @@ def _run(command: list[str]) -> str:
 
 
 def _redact(value: str) -> str:
-    # Keep useful hardware IDs but hide serial-like USB instance suffixes.
-    value = re.sub(r"(\\\\\\?\\USB#VID_[^#]+#)[^#]+", r"\\1<redacted>", value, flags=re.I)
-    value = re.sub(r"(SERIALNUMBER=)[^&\\s]+", r"\\1<redacted>", value, flags=re.I)
+    # Windows USB instance IDs commonly end in a device-specific serial/path.
+    value = re.sub(r"(USB\\VID_[^\\]+\\)[^\\]+", r"\1<redacted>", value, flags=re.I)
+    value = re.sub(r"(SERIALNUMBER=)[^&\s]+", r"\1<redacted>", value, flags=re.I)
     return value
 
 
@@ -73,7 +73,7 @@ def _linux_devices() -> list[dict]:
     output = _run(["lsusb"])
     devices = []
     for line in output.splitlines():
-        match = re.search(r"ID ([0-9A-Fa-f]{4}):([0-9A-Fa-f]{4})\\s+(.*)$", line)
+        match = re.search(r"ID ([0-9A-Fa-f]{4}):([0-9A-Fa-f]{4})\s+(.*)$", line)
         if not match:
             continue
         devices.append({
