@@ -1,0 +1,30 @@
+name: Build Windows app
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "usbeyond/**"
+      - "usbeyond_gui.py"
+      - "requirements.txt"
+      - ".github/workflows/windows-app.yml"
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install packager
+        run: python -m pip install --upgrade pyinstaller
+      - name: Build desktop app
+        run: python -m PyInstaller --noconfirm --clean --windowed --name USBeyond usbeyond_gui.py
+      - name: Upload executable folder
+        uses: actions/upload-artifact@v4
+        with:
+          name: USBeyond-Windows
+          path: dist/USBeyond/
+          if-no-files-found: error
