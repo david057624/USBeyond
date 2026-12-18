@@ -24,6 +24,7 @@ A PC-powered research project inspired by usbliter8, focused on investigating wh
 - Offline IPSW BuildManifest inspector for iPhone14,4.
 - Read-only downgrade preflight for iOS 17.3.1 (21D61), including firmware identity, third-party signing-index lookup, and SHSH2 file-presence checks.
 - JSON diagnostic reports.
+- A source-level audit of two public A15 exploit research leads (`docs/A15_RESEARCH_AUDIT.md`); neither is treated as a verified or safe exploit.
 - Windows build workflow and automated tests.
 
 ## Requirements
