@@ -31,18 +31,37 @@ def _print_scan(report: dict, include_all: bool) -> None:
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(prog="usbeyond", description="Read-only USB reconnaissance for Apple-device research.")
+    parser = argparse.ArgumentParser(prog="usbeyond", description="Read-only USB reconnaissance and offline Apple boot-chain research.")
     sub = parser.add_subparsers(dest="command")
     sub.add_parser("profile", help="show the initial iPhone 13 mini / A15 profile")
     scan_parser = sub.add_parser("scan", help="inventory USB devices")
     scan_parser.add_argument("--all", action="store_true", help="show all devices, not only likely Apple-related matches")
     scan_parser.add_argument("--json", metavar="PATH", help="also save the full report as JSON")
+    review_parser = sub.add_parser("review-iboot-poc", help="statically review an iBoot PoC source file without executing it")
+    review_parser.add_argument("source", help="path to candidate C/C++ source file")
+    review_parser.add_argument("--device-ios", default="27.0", help="target iOS version for comparison (default: 27.0)")
+    review_parser.add_argument("--json", metavar="PATH", help="save the review report as JSON")
     args = parser.parse_args(argv)
 
     command = args.command or "scan"
     if command == "profile":
         _print_profile()
         return 0
+    if command == "review-iboot-poc":
+        from .iboot_review import review_iboot_poc_file
+        try:
+            report = review_iboot_poc_file(args.source, args.device_ios)
+            rendered = json.dumps(report, indent=2)
+            print(rendered)
+            if args.json:
+                path = Path(args.json)
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text(rendered + "\\n", encoding="utf-8")
+                print(f"Review report saved to: {path}")
+            return 0
+        except (OSError, ValueError) as exc:
+            print(f"PoC review failed: {exc}")
+            return 1
     try:
         report = scan_usb()
         _print_scan(report, getattr(args, "all", False))
@@ -50,7 +69,7 @@ def main(argv: list[str] | None = None) -> int:
         if output:
             path = Path(output)
             path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
+            path.write_text(json.dumps(report, indent=2) + "\\n", encoding="utf-8")
             print(f"Full JSON report saved to: {path}")
         return 0
     except (OSError, RuntimeError, ValueError) as exc:
