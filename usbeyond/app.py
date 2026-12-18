@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 import tkinter as tk
 from tkinter import filedialog, messagebox, ttk
+from .downgrade import downgrade_preflight
 from .firmware import inspect_ipsw
 from .profiles import get_profile
 from .scanner import filtered_devices, scan_usb
@@ -11,29 +12,44 @@ class USBeyondApp(tk.Tk):
     def __init__(self):
         super().__init__()
         self.title("USBeyond")
-        self.geometry("820x590")
-        self.minsize(680, 480)
+        self.geometry("900x640")
+        self.minsize(700, 500)
         self.report = None
         header = ttk.Frame(self, padding=16)
         header.pack(fill="x")
         ttk.Label(header, text="USBeyond", font=("Segoe UI", 22, "bold")).pack(anchor="w")
-        ttk.Label(header, text="Apple silicon USB & firmware research — early read-only build").pack(anchor="w")
+        ttk.Label(header, text="A15 iOS 17.3.1 downgrade research — read-only preflight build").pack(anchor="w")
         actions = ttk.Frame(self, padding=(16, 4))
         actions.pack(fill="x")
-        ttk.Button(actions, text="Scan USB devices", command=self.scan).pack(side="left", padx=(0, 8))
+        ttk.Button(actions, text="Downgrade preflight", command=self.run_preflight).pack(side="left", padx=(0, 8))
+        ttk.Button(actions, text="Scan USB devices", command=self.scan).pack(side="left", padx=8)
         ttk.Button(actions, text="A15 device profile", command=self.show_profile).pack(side="left", padx=8)
         ttk.Button(actions, text="Inspect IPSW", command=self.inspect_firmware).pack(side="left", padx=8)
         ttk.Button(actions, text="Save report", command=self.save_report).pack(side="left", padx=8)
         self.output = tk.Text(self, wrap="word", font=("Consolas", 10), padx=12, pady=12)
         self.output.pack(fill="both", expand=True, padx=16, pady=12)
-        self.display("Welcome to USBeyond.\n\nRead-only USB inventory and offline IPSW metadata inspection.\n"
-                     "This app does not exploit, jailbreak, restore, downgrade, or change your iPhone.")
+        self.display("Welcome to USBeyond.\n\nStart with Downgrade preflight and select your iOS 17.3.1 IPSW. "
+                     "You can optionally select an SHSH2 file. Signing lookup uses the public ipsw.me index.\n\n"
+                     "This build is read-only: it does not exploit, restore, downgrade, or change your iPhone.")
 
     def display(self, text):
         self.output.configure(state="normal")
         self.output.delete("1.0", "end")
         self.output.insert("end", text)
         self.output.configure(state="disabled")
+
+    def run_preflight(self):
+        ipsw = filedialog.askopenfilename(title="Select iOS 17.3.1 IPSW",
+            filetypes=[("iPhone firmware", "*.ipsw"), ("All files", "*.*")])
+        if not ipsw:
+            return
+        blob = filedialog.askopenfilename(title="Optional: select an SHSH2 blob (Cancel to skip)",
+            filetypes=[("SHSH2 blobs", "*.shsh2 *.shsh"), ("All files", "*.*")])
+        try:
+            self.report = downgrade_preflight(ipsw, blob or None)
+            self.display(json.dumps(self.report, indent=2))
+        except Exception as exc:
+            messagebox.showerror("Preflight failed", str(exc))
 
     def scan(self):
         try:
@@ -45,8 +61,7 @@ class USBeyondApp(tk.Tk):
                 lines.append(f"{item.get('name')}  VID:PID {item.get('vendor_id') or '????'}:{item.get('product_id') or '????'}  [{item.get('status')}]")
             if not devices:
                 lines.append("No likely Apple-related devices found.")
-            lines += ["", "A name such as 'Camera DFU Device' may refer to unrelated hardware.",
-                      "A VID/PID match is not proof of device identity or exploitability."]
+            lines += ["", "A VID/PID match is not proof of device identity or exploitability."]
             self.display("\n".join(lines))
         except Exception as exc:
             messagebox.showerror("USB scan failed", str(exc))
@@ -65,7 +80,7 @@ class USBeyondApp(tk.Tk):
 
     def save_report(self):
         if self.report is None:
-            messagebox.showinfo("No scan report", "Run a USB scan first.")
+            messagebox.showinfo("No report", "Run a scan or downgrade preflight first.")
             return
         path = filedialog.asksaveasfilename(defaultextension=".json", filetypes=[("JSON report", "*.json")])
         if path:
