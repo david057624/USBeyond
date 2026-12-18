@@ -22,6 +22,7 @@ A PC-powered research project inspired by usbliter8, focused on investigating wh
 - A15 / T8110 device profile.
 - Windows desktop GUI.
 - Offline IPSW BuildManifest inspector for iPhone14,4.
+- Read-only downgrade preflight for iOS 17.3.1 (21D61), including firmware identity, third-party signing-index lookup, and SHSH2 file-presence checks.
 - JSON diagnostic reports.
 - Windows build workflow and automated tests.
 
