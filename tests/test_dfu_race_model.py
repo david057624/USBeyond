@@ -23,6 +23,24 @@ class DfuRaceModelTests(unittest.TestCase):
         self.assertFalse(result.copy_stays_inside_allowed_range)
         self.assertEqual(result.assessment, "CHECK_USE_MISMATCH_ESCAPES_ALLOWED_RANGE")
 
+    def test_observed_a15_destination_stays_inside_staging_range(self):
+        result = simulate_dfu_copy(
+            destination_base=0x1FC050000,
+            bytes_received=0x10,
+            transfer_limit=0x370000,
+            chunk_length=0x20,
+            allowed_start=0x1FC050000,
+            allowed_end_exclusive=0x1FC3C0000,
+            dfu_state=7,
+            interleave_getstatus=True,
+        )
+        self.assertTrue(result.range_check_passed)
+        self.assertTrue(result.getstatus_reset_occurred)
+        self.assertTrue(result.check_use_mismatch)
+        self.assertEqual(result.copy_destination, 0x1FC050000)
+        self.assertTrue(result.copy_stays_inside_allowed_range)
+        self.assertEqual(result.assessment, "CHECK_USE_MISMATCH_WITHIN_ALLOWED_RANGE")
+
     def test_without_interleave_copy_uses_validated_destination(self):
         result = simulate_dfu_copy(
             destination_base=0x0FF0,
