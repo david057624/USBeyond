@@ -55,7 +55,11 @@ At `0x1000142E4`:
 - It compares that sum against the transfer limit at `0x1FC022D84`.
 - The in-range branch continues to the copy block at `0x100014360`.
 
-The range validator at `0x10000AB5C` checks the range flag at `0x1FC0218E6`. A set bit bypasses that software range check, but this alone does not prove that an arbitrary destination is writable or that immutable SecureROM code can be modified.
+The range validator at `0x10000AB5C` checks bit 0 of the byte at `0x1FC0218E6`. If set, it returns success without checking the configured lower/upper bounds. The companion setter at `0x10000AA90` also returns early when this bit is set. This is a potentially important configuration-dependent bypass.
+
+A targeted scan found reads of this byte but no direct byte store that initializes it; writes to the containing word at `0x1FC0218E4` modify other flag bits. Its runtime value on the retail D16AP iPhone 13 mini is therefore **unknown**. CPFM `0x03` is the normal production fuse value; that fact alone does not prove that this separate SRAM flag is set. The public notes' assertion that it is always set needs a real device read or independent evidence.
+
+Even if the range-bypass bit is set, that does not prove an arbitrary destination is writable or that immutable SecureROM code can be modified. The currently identified DFU caller supplies a fixed staging-buffer base, as described below.
 
 ### 4. A separate check/use race is visible in the copy path
 
@@ -111,6 +115,8 @@ The sole direct `BL` call site found for `dfu_recv_setup` is `0x100002140`. Its 
 - `w2 = 1`.
 
 The value in `x22` comes from `0x100008160`, which derives available capacity from the memory-boundary register at `0x1FC020188` and caps it at `0x370000`. This strongly suggests that the destination pointer is a fixed staging-buffer base, not a host-selected arbitrary address. The direct-call scan is not a complete proof against indirect callers, but it materially weakens the arbitrary-pointer-overwrite theory.
+
+For the currently identified caller, the GETSTATUS reset changes the copy destination back to `0x1FC050000`, the start of that staging region. The model therefore reports a check/use mismatch but still places the copy within the representative staging envelope. That is a data-integrity race candidate, not a demonstrated protected-memory write.
 
 The reinitialisation paths decode as follows:
 
