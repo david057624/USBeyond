@@ -177,7 +177,7 @@ def audit_published_buffer_claims() -> dict:
             "validator_bypasses_bounds_when_set": True,
             "sram_range_setter_also_returns_early_when_set": True,
             "runtime_value_on_iPhone14_4": "UNKNOWN",
-            "direct_writer_identified_in_static_scan": False,
+            "direct_writer_status": "not identified by targeted immediate-offset review; indirect and paired stores are not excluded",
             "note": "CPFM 0x03 is standard production fusing; it does not by itself prove this SRAM flag is set on the target.",
         },
         "usb_descriptor_claim_audit": {
