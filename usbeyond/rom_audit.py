@@ -2,8 +2,8 @@
 
 This module never communicates with a device or executes candidate payloads.
 It validates ROM image metadata, maps published virtual addresses to file
-offsets, parses optional Ghidra CSV listings, and checks the published DFU
-memory-layout claims against the actual T8110 control-flow observations.
+offsets, parses optional Ghidra CSV listings, and records disassembly-backed
+corrections to the public T8110 DFU memory-layout claims.
 """
 from __future__ import annotations
 
@@ -21,18 +21,23 @@ A15_ROM_BUILD = "t8110si / iBoot-6338.0.0.200.19"
 A15_DFU_CONTROL_BASE = 0x1FC022000
 A15_DFU_ALLOC_SIZE = 0x800
 A15_MAX_DNLOAD = 0x800
-A15_DA0_FIELD = 0x1FC022DA0
-A15_ENDPOINT_BUFFER_PTR_FIELD = 0x1FC022DA8
+A15_DFU_REINIT_FLAG = A15_DFU_CONTROL_BASE + 0x570
+A15_DFU_POOL_POINTER = A15_DFU_CONTROL_BASE + 0x580
+A15_DFU_ENDPOINT_INIT_FLAG = A15_DFU_CONTROL_BASE + 0xD81
+A15_DA0_FIELD = A15_DFU_CONTROL_BASE + 0xDA0
+A15_ENDPOINT_BUFFER_PTR_FIELD = A15_DFU_CONTROL_BASE + 0xDA8
 
 A15_ANCHORS = {
+    "dfu_pool_init": 0x10000C2B8,
+    "dfu_event_loop_tick": 0x10000C4B4,
+    "dfu_reinit": 0x10000C440,
+    "dfu_teardown": 0x10000C54C,
+    "sram_range_validator": 0x10000AB5C,
+    "dfu_recv_setup": 0x100013FD0,
+    "dfu_endpoint_setup": 0x100014054,
     "dfu_control_request_handler": 0x10001412C,
     "dfu_download_data_callback": 0x1000142E4,
     "dfu_data_copy_block": 0x100014360,
-    "dfu_endpoint_setup": 0x100014054,
-    "dfu_recv_setup": 0x100013FD0,
-    "dfu_event_loop_tick": 0x10000C4B4,
-    "dfu_reinit": 0x10000C440,
-    "sram_range_validator": 0x10000AB5C,
     "memcpy": 0x100016E90,
     "rsa_pkcs1_verify": 0x100024730,
     "img4_validate_manifest": 0x100006324,
@@ -54,17 +59,23 @@ def audit_published_buffer_claims() -> dict:
         "static_control_block_base": hex(A15_DFU_CONTROL_BASE),
         "allocated_endpoint_buffer_size": hex(A15_DFU_ALLOC_SIZE),
         "max_dnload": hex(A15_MAX_DNLOAD),
-        "da0_pointer_field_address": hex(A15_DA0_FIELD),
+        "control_block_fields": {
+            "reinit_flag_0x570": hex(A15_DFU_REINIT_FLAG),
+            "pool_pointer_0x580": hex(A15_DFU_POOL_POINTER),
+            "endpoint_init_flag_0xD81": hex(A15_DFU_ENDPOINT_INIT_FLAG),
+            "destination_pointer_da0": hex(A15_DA0_FIELD),
+            "endpoint_buffer_pointer_da8": hex(A15_ENDPOINT_BUFFER_PTR_FIELD),
+        },
         "da0_pointer_field_offset_from_control_block": hex(da0_offset),
-        "endpoint_buffer_pointer_field_address": hex(A15_ENDPOINT_BUFFER_PTR_FIELD),
         "endpoint_buffer_pointer_field_offset_from_control_block": hex(endpoint_ptr_offset),
         "control_block_base_is_the_allocated_buffer": False,
         "actual_endpoint_buffer_is_separately_allocated": True,
-        "da0_field_inside_first_0x800_bytes_of_control_block": da0_offset < A15_DFU_ALLOC_SIZE,
+        "published_buffer_base_label_is_incorrect": True,
+        "toctou_reset_alone_proves_out_of_bounds_copy": False,
         "callback_checks_bytes_received_plus_length_against_transfer_limit": True,
         "callback_uses_da0_plus_bytes_received_as_copy_destination": True,
         "callback_uses_endpoint_buffer_pointer_as_copy_source": True,
-        "toctou_reset_alone_proves_out_of_bounds_copy": False,
+        "event_loop_dispatch_uses_pointer_authentication": True,
         "status": "PUBLISHED_LAYOUT_INTERPRETATION_CONTRADICTED",
         "explanation": (
             "The fixed address 0x1FC022000 is the DFU control-block base, not "
@@ -74,12 +85,20 @@ def audit_published_buffer_claims() -> dict:
             "checks bytes_received + incoming_length against the 0x800 transfer "
             "limit before calling the copy routine. Resetting bytes_received to "
             "zero changes the copy offset; it does not by itself increase the "
-            "incoming length or prove an out-of-bounds copy. A separate corruption "
-            "of the control block or a different length primitive must be shown."
+            "incoming length or prove an out-of-bounds copy. The 0x570, 0x580, "
+            "and 0xD81 gates are control-block fields, not fields in the separately "
+            "allocated endpoint buffer. A separate control-block corruption path "
+            "must be demonstrated. The event loop authenticates its selected "
+            "handler pointer before indirect dispatch."
         ),
         "evidence_addresses": {
-            "endpoint_setup_allocates_0x800_and_stores_endpoint_buffer_pointer": "0x100014054",
+            "pool_init": "0x10000C2B8",
+            "event_loop_and_authenticated_dispatch": "0x10000C4B4",
+            "reinit_flag_gate": "0x10000C440",
+            "teardown_flag_gate": "0x10000C54C",
+            "endpoint_setup_allocates_0x800": "0x100014054",
             "recv_setup_stores_destination_pointer_and_transfer_limit": "0x100013FD0",
+            "control_request_caps_wlength_at_0x800": "0x10001412C",
             "callback_checks_length_and_bytes_received": "0x1000142E4",
             "copy_block_loads_da0_and_endpoint_buffer_pointer": "0x100014360",
             "range_validator": "0x10000AB5C",
