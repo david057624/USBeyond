@@ -76,6 +76,14 @@ def audit_published_buffer_claims() -> dict:
         "callback_uses_da0_plus_bytes_received_as_copy_destination": True,
         "callback_uses_endpoint_buffer_pointer_as_copy_source": True,
         "event_loop_dispatch_uses_pointer_authentication": True,
+        "observed_direct_da0_references": {
+            "writer": "0x100013FF0: STUR X0,[X8,#0x1C] after X8 is set to control_base+0xD84",
+            "readers": [
+                "0x100014250: LDR X10,[X10,#0xDA0] in the control-request path",
+                "0x100014364: LDR X9,[X9,#0xDA0] in the data-copy path",
+            ],
+            "interpretation": "The only direct store pattern found in the raw-image scan is the setup write of the caller-supplied X0 pointer. This is a targeted instruction-pattern scan, not a complete semantic cross-reference proof.",
+        },
         "status": "PUBLISHED_LAYOUT_INTERPRETATION_CONTRADICTED",
         "explanation": (
             "The fixed address 0x1FC022000 is the DFU control-block base, not "
