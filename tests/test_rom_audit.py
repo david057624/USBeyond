@@ -11,6 +11,8 @@ from usbeyond.rom_audit import (
     A15_ENDPOINT_BUFFER_PTR_FIELD,
     audit_published_buffer_claims,
     audit_rom_image,
+    find_aarch64_bl_xrefs,
+    find_aarch64_unsigned_immediate_refs,
     parse_ghidra_listing_csv,
 )
 
@@ -46,6 +48,23 @@ class RomAuditTests(unittest.TestCase):
         parsed = parse_ghidra_listing_csv(listing)
         self.assertIn(0x10001412C, parsed)
         self.assertEqual(parsed[0x10001412C]["mnemonic"], "STP")
+
+    def test_finds_direct_aarch64_bl_caller(self):
+        pc_offset = 0x100
+        displacement = 0x100
+        instruction = 0x94000000 | (displacement // 4)
+        data = bytes(pc_offset) + instruction.to_bytes(4, "little") + bytes(0x100)
+        callers = find_aarch64_bl_xrefs(data, 0x100000200, base=0x100000000)
+        self.assertEqual(callers, [0x100000100])
+
+    def test_finds_ldr_x_using_da0_immediate_offset(self):
+        imm12 = 0xDA0 // 8
+        instruction = 0xF9400000 | (imm12 << 10) | (9 << 5) | 9
+        references = find_aarch64_unsigned_immediate_refs(instruction.to_bytes(4, "little"), 0xDA0)
+        self.assertEqual(len(references), 1)
+        self.assertEqual(references[0]["operation"], "LDR X")
+        self.assertEqual(references[0]["base_register"], 9)
+        self.assertEqual(references[0]["target_register"], 9)
 
     def test_audits_raw_image_and_anchor_offsets(self):
         with tempfile.TemporaryDirectory() as directory:
