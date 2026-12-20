@@ -88,6 +88,7 @@ class RomAuditTests(unittest.TestCase):
         self.assertFalse(report["device_contacted"])
         self.assertTrue(report["anchors"]["rsa_pkcs1_verify"]["inside_image"])
         self.assertTrue(report["anchors"]["dfu_teardown"]["inside_image"])
+        self.assertEqual(report["static_reference_scan"]["memcpy_direct_bl_callers"], [])
 
 
 if __name__ == "__main__":
