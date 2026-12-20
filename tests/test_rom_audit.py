@@ -33,6 +33,8 @@ class RomAuditTests(unittest.TestCase):
         race = result["candidate_check_use_race"]
         self.assertTrue(race["validated_pointer_and_copied_pointer_are_reloaded_separately"])
         self.assertEqual(race["status"], "CANDIDATE_REQUIRES_CONCURRENCY_PROOF")
+        self.assertEqual(result["range_bypass_flag"]["runtime_value_on_iPhone14_4"], "UNKNOWN")
+        self.assertFalse(result["range_bypass_flag"]["direct_writer_identified_in_static_scan"])
         self.assertEqual(result["status"], "PUBLISHED_LAYOUT_INTERPRETATION_CONTRADICTED")
 
     def test_parses_ghidra_csv_with_ram_prefix(self):
