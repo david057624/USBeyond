@@ -1,7 +1,10 @@
 """Offline IPSW BuildManifest inspection. Never modifies or restores a device."""
 from __future__ import annotations
-import plistlib, zipfile
+
+import plistlib
+import zipfile
 from pathlib import Path
+
 
 def inspect_ipsw(path: str | Path, product_type: str = "iPhone14,4") -> dict:
     path = Path(path)
@@ -16,19 +19,23 @@ def inspect_ipsw(path: str | Path, product_type: str = "iPhone14,4") -> dict:
         manifest = plistlib.loads(data)
     except Exception as exc:
         raise ValueError(f"Could not parse BuildManifest.plist: {exc}") from exc
+
     identities = []
     for identity in manifest.get("BuildIdentities", []):
-        info = identity.get("Info", {})
-        if info.get("ProductType") not in (None, product_type):
+        info = identity.get("Info") or {}
+        # A missing ProductType is unknown, not a match. Accepting it can
+        # incorrectly report firmware for another device as compatible.
+        if info.get("ProductType") != product_type:
             continue
         identities.append({
             "variant": info.get("Variant") or info.get("RestoreBehavior"),
-            "product_type": info.get("ProductType"),
+            "product_type": info["ProductType"],
             "board_id": identity.get("ApBoardID"),
             "chip_id": identity.get("ApChipID"),
             "security_domain": identity.get("ApSecurityDomain"),
             "identity_index": len(identities),
         })
+
     return {
         "file": path.name,
         "product_version": manifest.get("ProductVersion"),
