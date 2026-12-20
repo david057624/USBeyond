@@ -85,7 +85,7 @@ A matching BuildIdentity is not restore authorization. A valid personalized tick
 
 ## Current limitations
 
-The scanner currently uses operating-system inventory only. It does not issue raw USB transfers, access device memory, exploit vulnerabilities, change boot state, or restore firmware.
+The USB scanner uses operating-system inventory only. The optional `dfu-info` command invokes only `irecovery -q` to read DFU identity fields and redacts ECID/serial identifiers. Neither command accesses device memory, exploits vulnerabilities, changes boot state, or restores firmware.
 
 USBeyond currently has no demonstrated A15 BootROM exploit, payload loader, PC-level low-level USB transport, signing bypass, or downgrade implementation. The new ROM auditor is a static-analysis aid, not an exploit. In particular, ordinary USB enumeration is not equivalent to the low-level USB control needed by some BootROM exploits.
 
