@@ -11,18 +11,19 @@ The raw image is publicly available in the `it4sec/apple_roms` repository:
 - Git blob SHA-1: `abe4aef920e7354e4ff9333713f2d7a6753670e5`
 - Repository: https://github.com/it4sec/apple_roms
 
-The blob SHA-1 is a Git object identifier, not a substitute for the SHA-256 that USBeyond computes on the local image. The iPhone 13 mini is listed among T8110 devices using BootROM 6338.0.0.200.19; the third-party vulnerability notes use the same ROM build but describe an iPhone 14 board. Device-specific fuse/configuration assumptions still require separate evidence.
+The blob SHA-1 is a Git object identifier, not a substitute for the SHA-256 that USBeyond computes on the local image. Public device references associate the iPhone 13 mini with T8110 BootROM 6338.0.0.200.19. The third-party vulnerability notes use the same ROM build but describe an iPhone 14 board; device-specific fuse/configuration assumptions still require separate evidence.
 
 ## Disassembly findings
 
-I independently decoded the following functions from the raw image:
+I independently decoded the following functions from the raw image.
 
 ### 1. The fixed address is a control block, not the 0x800-byte endpoint buffer
 
 At `0x100014054` (`dfu_endpoint_setup`):
 
-- It reads the init flag at control-block offset `0xD81`.
-- It calls the allocator with `w1 = 0x800`.
+- It reads the endpoint-init flag at control-block offset `0xD81`.
+- If that flag is set, it returns without doing endpoint setup.
+- Otherwise it calls the allocator with `w1 = 0x800`.
 - It stores the returned allocation pointer at control-block offset `0xDA8`.
 
 Therefore `0x1FC022000` is the base of a DFU control structure. It is not itself the base address of the separately allocated 0x800-byte endpoint buffer.
@@ -44,6 +45,8 @@ At `0x100014360`, the data-copy block:
 
 ### 3. The callback checks the transfer bound before the copy
 
+At `0x10001412C`, the DNLOAD control handler reads `wLength` and rejects values at or above `0x801`. It stores the accepted length at `0x1FC022D90`.
+
 At `0x1000142E4`:
 
 - It compares the incoming length with the stored `wLength` at `0x1FC022D90`.
@@ -54,13 +57,33 @@ At `0x1000142E4`:
 
 The range validator at `0x10000AB5C` checks the range flag at `0x1FC0218E6`. A set bit bypasses that software range check, but this alone does not prove that an arbitrary destination is writable or that immutable SecureROM code can be modified.
 
+### 4. The 0x570 / 0x580 / 0xD81 fields are control-flow gates, not buffer contents
+
+The static control structure contains:
+- `0x570`: reinitialisation flag;
+- `0x580`: pool pointer;
+- `0xD81`: endpoint-init flag;
+- `0xDA0`: destination pointer;
+- `0xDA8`: endpoint buffer pointer.
+
+The actual 0x800-byte endpoint buffer is allocated separately. These fields are not offsets into that allocated buffer. The public notes describe the control-block base as the download-buffer base, which is the key memory-layout error.
+
+The reinitialisation paths decode as follows:
+
+- `0x10000C440`: if the byte at control-block offset `0x570` is already set, it skips the USB/endpoint reinitialisation path. Otherwise it performs setup and sets the flag.
+- `0x10000C4B4`: checks the pool pointer at offset `0x580`; if absent, it calls `0x10000C2B8` to initialise the pool. It then selects a handler and calls it using `BLRAAZ` after pointer authentication.
+- `0x10000C54C`: if the `0x570` flag is set, it enters teardown and clears that flag.
+- `0x100014054`: the `0xD81` flag makes endpoint setup return early.
+
+These are real state-machine gates, but their existence does not show that a transfer-buffer overflow can modify them. The published chain still needs a demonstrated write into the control structure. The event-loop dispatch also is not a plain unauthenticated indirect branch: the selected handler pointer is authenticated before the call.
+
 ## Consequence for the published exploit claim
 
-The public notes describe `0x1FC022000` as the 0x800-byte download buffer and treat `0x1FC022DA0` as an overflow-reachable pointer inside/after it. The disassembly shows that interpretation is wrong: the former is the control-block base; the latter is a pointer field in that control block; the actual endpoint buffer is separately allocated and referenced through the field at `0xDA8`.
+The public notes describe `0x1FC022000` as the 0x800-byte download buffer and treat `0x1FC022DA0`, `0x570`, and `0x580` as fields reachable by overflowing that buffer. The disassembly shows that interpretation is wrong: `0x1FC022000` is the control-block base; the endpoint buffer is separately allocated and its pointer is stored at `0xDA8`.
 
 The TOCTOU theory also needs more than a counter reset. If `bytes_received` becomes zero, the checked expression becomes `0 + incoming_length`. The callback still compares the incoming length against the stored `0x800` limit before the copy. Resetting the offset can cause data to be copied at the beginning of the destination again; it does not by itself establish a copy longer than the allocation or a write into the control block.
 
-**Current assessment:** the published TOCTOU-to-arbitrary-pointer-overwrite chain is not supported by the actual control flow examined so far. This is not proof that the SecureROM has no vulnerability. A different corruption path, DMA overrun, stale pointer, or length inconsistency would need to be demonstrated from the relevant instructions before the exploit theory can be revived.
+**Current assessment:** the published TOCTOU-to-control-block-overwrite chain is not supported by the actual control flow examined so far. This is not proof that the SecureROM has no vulnerability. A different corruption path, DMA overrun, stale pointer, or length inconsistency would need to be demonstrated from the relevant instructions before the exploit theory can be revived.
 
 The proposed patch target `0x100024730` is in the SecureROM image and begins with a PAC-protected function prologue. A software SRAM range-check bypass is not evidence that the read-only ROM mapping accepts writes. That write-permission assumption remains unproven.
 
@@ -69,7 +92,13 @@ The proposed patch target `0x100024730` is in the SecureROM image and begins wit
 Run:
 
 ```powershell
-py -m usbeyond rom-audit path\to\t8110_secure_rom.bin --listing-csv path\to\ghidra-listing.csv --json reports\a15-rom-audit.json
+py -m usbeyond rom-audit path\to\t8110_secure_rom.bin --json reports\a15-rom-audit.json
+```
+
+To include a Ghidra listing export:
+
+```powershell
+py -m usbeyond rom-audit path\to\t8110_secure_rom.bin --listing-csv path\to\listing.csv --json reports\a15-rom-audit.json
 ```
 
 The auditor:
@@ -82,4 +111,4 @@ It is offline-only. It does not send USB requests, alter a device, or execute pa
 
 ## Next disassembly targets
 
-The remaining work is to inspect the full caller chain around `0x10001412C`, the event-loop/reinitialisation paths at `0x10000C440` and `0x10000C4B4`, and every writer of the `0xDA0` pointer field. The specific question is whether any reachable path can corrupt that control-block pointer while preserving the valid DFU state. No device-side test should be attempted until that is established statically.
+The remaining work is to inspect all writers of the `0xDA0` destination-pointer field, identify the exact caller arguments to `dfu_recv_setup`, and trace any path that could modify the control structure independently of the bounded endpoint transfer. The specific question is whether a reachable path can corrupt the destination pointer while preserving valid DFU state. No device-side test should be attempted until that is established statically.
