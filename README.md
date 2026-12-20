@@ -36,6 +36,7 @@ A PC-powered research project inspired by usbliter8, focused on investigating wh
 - Windows 10/11: PowerShell and Tkinter (included with standard Python).
 - Linux: lsusb from the usbutils package; Tkinter may need to be installed by the distribution.
 - Optional: PyInstaller to package the Windows desktop app.
+- Optional: libirecovery (`irecovery`) for the read-only DFU identity query.
 
 No third-party packages are needed for the core application.
 
@@ -64,6 +65,8 @@ py -m usbeyond profile
 py -m usbeyond scan --all
 py -m usbeyond scan --json reports/usb-scan.json
 py -m usbeyond rom-audit path\to\t8110_secure_rom.bin --json reports\a15-rom-audit.json
+py -m usbeyond dfu-race-model --interleave-getstatus
+py -m usbeyond dfu-info --json reports\d16ap-dfu-info.json
 ```
 
 To include a Ghidra listing export:
