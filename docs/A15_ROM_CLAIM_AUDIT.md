@@ -70,7 +70,25 @@ The instructions at `0x100014360` expose a more interesting candidate than the c
 
 The address and offset used for the copy are therefore not the same register values that were checked. If another execution context can change `0xDA0` or `0xD8C` between the validator returning and the later loads, the copy may use a different destination or offset from the one validated.
 
-**This is a genuine code-level check/use discrepancy, but not yet a demonstrated exploit.** The missing proof is whether a host-controlled USB event can cause `dfu_recv_setup` or another writer to run concurrently in that narrow window. We also need to establish what pointer values the caller can supply and whether the relevant callbacks can be re-entered while the copy callback is executing.
+**This is a genuine code-level check/use discrepancy, but not yet a demonstrated exploit.**
+
+A plausible interleaving event is visible in the GETSTATUS path of `0x10001412C`:
+
+- It checks that the DFU state at `0xD82` is 7.
+- It reads `bytes_received` at `0xD8C` and requires it to exceed `0xF`.
+- It subtracts `0x10`, clears the previous 16-byte tail at the destination, and resets `bytes_received` to zero at `0x100014268`.
+
+The data-copy path later reloads `bytes_received` at `0x100014388`. If GETSTATUS can run between the range check and this reload, the copy destination shifts backwards by the old offset even though the validator checked the forward-shifted address.
+
+The offline model can demonstrate the logical mismatch:
+
+```powershell
+py -m usbeyond dfu-race-model --interleave-getstatus
+```
+
+The default model uses a destination base just below an allowed range and an offset that initially moves the checked address inside the range. It is a deliberately constructed test case, **not evidence that the physical DFU caller supplies that pointer**.
+
+The missing proof is whether a host-controlled GETSTATUS setup can run concurrently or re-enter the relevant callback during the narrow check/use window. We also need to establish the actual pointer values supplied to `dfu_recv_setup`, and whether the USB controller/interrupt path permits this interleaving. If callbacks are serialized, this candidate may not be exploitable.
 
 This candidate should be investigated before discarding the T8110 DFU path. It is distinct from the unsupported claim that resetting `bytes_received` alone creates a 0x5A8-byte overflow.
 
@@ -126,7 +144,7 @@ The auditor:
 - optionally matches anchor addresses against a Ghidra CSV listing;
 - emits the corrected control-block/buffer interpretation and the current claim assessment.
 
-It is offline-only. It does not send USB requests, alter a device, or execute payloads.
+The separate `dfu-race-model` command models the possible GETSTATUS interleaving and reports whether the address used for copying differs from the address validated earlier. Both tools are offline-only. They do not send USB requests, alter a device, or execute payloads.
 
 ## Next disassembly targets
 
