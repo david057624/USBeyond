@@ -84,6 +84,16 @@ def audit_published_buffer_claims() -> dict:
             ],
             "interpretation": "The only direct store pattern found in the raw-image scan is the setup write of the caller-supplied X0 pointer. This is a targeted instruction-pattern scan, not a complete semantic cross-reference proof.",
         },
+        "candidate_check_use_race": {
+            "first_destination_load": "0x100014364",
+            "range_validator_call": "0x100014374",
+            "second_destination_load": "0x100014384",
+            "second_offset_load": "0x100014388",
+            "memcpy_call": "0x100014398",
+            "validated_pointer_and_copied_pointer_are_reloaded_separately": True,
+            "status": "CANDIDATE_REQUIRES_CONCURRENCY_PROOF",
+            "required_condition": "A second execution context must change the DA0 destination pointer or D8C bytes_received value after validation and before memcpy.",
+        },
         "status": "PUBLISHED_LAYOUT_INTERPRETATION_CONTRADICTED",
         "explanation": (
             "The fixed address 0x1FC022000 is the DFU control-block base, not "
