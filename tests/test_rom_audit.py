@@ -28,6 +28,8 @@ class RomAuditTests(unittest.TestCase):
         self.assertTrue(result["actual_endpoint_buffer_is_separately_allocated"])
         self.assertFalse(result["toctou_reset_alone_proves_out_of_bounds_copy"])
         self.assertTrue(result["event_loop_dispatch_uses_pointer_authentication"])
+        self.assertIn("0x100013FF0", result["observed_direct_da0_references"]["writer"])
+        self.assertEqual(len(result["observed_direct_da0_references"]["readers"]), 2)
         self.assertEqual(result["status"], "PUBLISHED_LAYOUT_INTERPRETATION_CONTRADICTED")
 
     def test_parses_ghidra_csv_with_ram_prefix(self):
