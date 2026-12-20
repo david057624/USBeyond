@@ -27,6 +27,7 @@ A PC-powered research project inspired by usbliter8, focused on investigating wh
 - Source-level audit of public A15 exploit claims (docs/A15_RESEARCH_AUDIT.md).
 - Offline A15 SecureROM image auditor with Ghidra CSV anchor matching (usbeyond/rom_audit.py).
 - Disassembly-backed review of the published T8110 DFU memory-layout and TOCTOU claims (docs/A15_ROM_CLAIM_AUDIT.md).
+- Offline model for the candidate DFU GETSTATUS check/use race (usbeyond/dfu_race_model.py).
 - Windows build workflow and automated tests.
 
 ## Requirements
