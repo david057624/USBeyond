@@ -184,4 +184,12 @@ The separate `dfu-race-model` command models the possible GETSTATUS interleaving
 
 ## Next disassembly targets
 
-The remaining work is to inspect all writers of the `0xDA0` destination-pointer field, identify the exact caller arguments to `dfu_recv_setup`, and trace any path that could modify the control structure independently of the bounded endpoint transfer. The specific question is whether a reachable path can corrupt the destination pointer while preserving valid DFU state. No device-side test should be attempted until that is established statically.
+The direct-call scan identifies 89 calls to the ROM's `memcpy` implementation, including 18 in the USB-related address range and 5 in the IMG4-related range. These are triage targets, not vulnerability findings.
+
+The next static review is now focused on:
+1. The IMG4 parsing/copy paths around `0x100006324`, `0x100006B6C`, `0x100006CF0`, and `0x100006F28`, with attention to attacker-controlled lengths and pointer arithmetic.
+2. The generic USB transfer routines around `0x1000148A0` and `0x100014AE8`, especially the buffer-capacity and segment-length calculations preceding their copy calls.
+3. The execution context of the DFU control and data callbacks, to determine whether GETSTATUS can actually interleave with the copy routine.
+4. Any indirect caller or alias that could change `0xDA0`; the direct call site found so far supplies the fixed staging base.
+
+The runtime value of the range-bypass flag on D16AP also remains unknown. Keep all tests offline/read-only until a concrete memory-safety violation is established.
