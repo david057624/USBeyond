@@ -41,6 +41,12 @@ def main(argv: list[str] | None = None) -> int:
     review_parser.add_argument("source", help="path to candidate C/C++ source file")
     review_parser.add_argument("--device-ios", default="27.0", help="target iOS version for comparison (default: 27.0)")
     review_parser.add_argument("--json", metavar="PATH", help="save the review report as JSON")
+    rom_parser = sub.add_parser("rom-audit", help="audit an A15 SecureROM image and published claim arithmetic offline")
+    rom_parser.add_argument("rom", help="path to the raw SecureROM binary")
+    rom_parser.add_argument("--base", default="0x100000000", help="ROM load base")
+    rom_parser.add_argument("--expected-size", default="0x100000", help="expected image size")
+    rom_parser.add_argument("--listing-csv", help="optional Ghidra listing CSV export")
+    rom_parser.add_argument("--json", metavar="PATH", help="save the audit report as JSON")
     args = parser.parse_args(argv)
 
     command = args.command or "scan"
@@ -61,6 +67,26 @@ def main(argv: list[str] | None = None) -> int:
             return 0
         except (OSError, ValueError) as exc:
             print(f"PoC review failed: {exc}")
+            return 1
+    if command == "rom-audit":
+        from .rom_audit import audit_rom_image
+        try:
+            report = audit_rom_image(
+                args.rom,
+                base=int(args.base, 0),
+                expected_size=int(args.expected_size, 0),
+                listing_csv=args.listing_csv,
+            )
+            rendered = json.dumps(report, indent=2)
+            print(rendered)
+            if args.json:
+                path = Path(args.json)
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text(rendered + "\n", encoding="utf-8")
+                print(f"ROM audit report saved to: {path}")
+            return 0
+        except (OSError, ValueError) as exc:
+            print(f"ROM audit failed: {exc}")
             return 1
     try:
         report = scan_usb()
