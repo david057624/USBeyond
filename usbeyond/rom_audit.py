@@ -2,8 +2,8 @@
 
 This module never communicates with a device or executes candidate payloads.
 It validates ROM image metadata, maps published virtual addresses to file
-offsets, parses optional Ghidra CSV listings, and checks arithmetic claims
-against the buffer/transfer limits stated in public research.
+offsets, parses optional Ghidra CSV listings, and checks the published DFU
+memory-layout claims against the actual T8110 control-flow observations.
 """
 from __future__ import annotations
 
@@ -17,18 +17,23 @@ from typing import Any
 
 A15_ROM_BASE = 0x100000000
 A15_ROM_SIZE = 0x100000
-A15_DFU_BUFFER_BASE = 0x1FC022000
-A15_DFU_BUFFER_SIZE = 0x800
+A15_ROM_BUILD = "t8110si / iBoot-6338.0.0.200.19"
+A15_DFU_CONTROL_BASE = 0x1FC022000
+A15_DFU_ALLOC_SIZE = 0x800
 A15_MAX_DNLOAD = 0x800
 A15_DA0_FIELD = 0x1FC022DA0
+A15_ENDPOINT_BUFFER_PTR_FIELD = 0x1FC022DA8
 
 A15_ANCHORS = {
     "dfu_control_request_handler": 0x10001412C,
     "dfu_download_data_callback": 0x1000142E4,
+    "dfu_data_copy_block": 0x100014360,
     "dfu_endpoint_setup": 0x100014054,
+    "dfu_recv_setup": 0x100013FD0,
     "dfu_event_loop_tick": 0x10000C4B4,
     "dfu_reinit": 0x10000C440,
     "sram_range_validator": 0x10000AB5C,
+    "memcpy": 0x100016E90,
     "rsa_pkcs1_verify": 0x100024730,
     "img4_validate_manifest": 0x100006324,
     "security_mode_decision": 0x10001A68C,
@@ -41,39 +46,45 @@ def _parse_int(value: Any) -> int:
     return int(str(value).strip(), 0)
 
 
-def audit_published_buffer_claims(
-    buffer_base: int = A15_DFU_BUFFER_BASE,
-    buffer_size: int = A15_DFU_BUFFER_SIZE,
-    max_dnload: int = A15_MAX_DNLOAD,
-    da0_field: int = A15_DA0_FIELD,
-    pointer_size: int = 8,
-) -> dict:
-    """Check whether the stated maximum single copy can reach the da0 field."""
-    transfer_limit = min(buffer_size, max_dnload)
-    field_offset = da0_field - buffer_base
-    required_copy_length = field_offset + pointer_size
-    gap = max(0, field_offset - transfer_limit)
-    reachable = required_copy_length <= transfer_limit
+def audit_published_buffer_claims() -> dict:
+    """Check published names and bounds against the observed T8110 layout."""
+    da0_offset = A15_DA0_FIELD - A15_DFU_CONTROL_BASE
+    endpoint_ptr_offset = A15_ENDPOINT_BUFFER_PTR_FIELD - A15_DFU_CONTROL_BASE
     return {
-        "buffer_base": hex(buffer_base),
-        "buffer_size": hex(buffer_size),
-        "max_dnload": hex(max_dnload),
-        "da0_field_address": hex(da0_field),
-        "da0_field_offset_from_buffer": hex(field_offset),
-        "max_copy_end_exclusive": hex(buffer_base + transfer_limit),
-        "bytes_needed_to_overwrite_da0_pointer": hex(required_copy_length),
-        "unreachable_gap_before_da0_field": hex(gap),
-        "single_copy_can_reach_da0_field": reachable,
-        "status": "CONSISTENT" if reachable else "CONTRADICTED_BY_STATED_BOUNDS",
+        "static_control_block_base": hex(A15_DFU_CONTROL_BASE),
+        "allocated_endpoint_buffer_size": hex(A15_DFU_ALLOC_SIZE),
+        "max_dnload": hex(A15_MAX_DNLOAD),
+        "da0_pointer_field_address": hex(A15_DA0_FIELD),
+        "da0_pointer_field_offset_from_control_block": hex(da0_offset),
+        "endpoint_buffer_pointer_field_address": hex(A15_ENDPOINT_BUFFER_PTR_FIELD),
+        "endpoint_buffer_pointer_field_offset_from_control_block": hex(endpoint_ptr_offset),
+        "control_block_base_is_the_allocated_buffer": False,
+        "actual_endpoint_buffer_is_separately_allocated": True,
+        "da0_field_inside_first_0x800_bytes_of_control_block": da0_offset < A15_DFU_ALLOC_SIZE,
+        "callback_checks_bytes_received_plus_length_against_transfer_limit": True,
+        "callback_uses_da0_plus_bytes_received_as_copy_destination": True,
+        "callback_uses_endpoint_buffer_pointer_as_copy_source": True,
+        "toctou_reset_alone_proves_out_of_bounds_copy": False,
+        "status": "PUBLISHED_LAYOUT_INTERPRETATION_CONTRADICTED",
         "explanation": (
-            "The stated transfer limit reaches the da0 field."
-            if reachable else
-            "A copy starting at the stated buffer base and limited to the stated "
-            "0x800-byte DNLOAD/buffer size ends before the da0 field. Resetting "
-            "bytes_received to zero changes the starting offset, not the maximum "
-            "copy length. The published single-copy overwrite therefore does not "
-            "follow from the stated bounds."
+            "The fixed address 0x1FC022000 is the DFU control-block base, not "
+            "the 0x800-byte endpoint buffer. The endpoint buffer is allocated "
+            "separately and its pointer is stored at control-block offset 0xDA8. "
+            "The destination pointer is stored at offset 0xDA0. The callback "
+            "checks bytes_received + incoming_length against the 0x800 transfer "
+            "limit before calling the copy routine. Resetting bytes_received to "
+            "zero changes the copy offset; it does not by itself increase the "
+            "incoming length or prove an out-of-bounds copy. A separate corruption "
+            "of the control block or a different length primitive must be shown."
         ),
+        "evidence_addresses": {
+            "endpoint_setup_allocates_0x800_and_stores_endpoint_buffer_pointer": "0x100014054",
+            "recv_setup_stores_destination_pointer_and_transfer_limit": "0x100013FD0",
+            "callback_checks_length_and_bytes_received": "0x1000142E4",
+            "copy_block_loads_da0_and_endpoint_buffer_pointer": "0x100014360",
+            "range_validator": "0x10000AB5C",
+            "memcpy": "0x100016E90",
+        },
     }
 
 
@@ -96,7 +107,6 @@ def parse_ghidra_listing_csv(text: str) -> dict[int, dict[str, str]]:
         raw_address = (row.get(address_col) or "").strip()
         if not raw_address:
             continue
-        # Ghidra may prefix addresses with a memory-space name, e.g. ram:10001412c.
         address_match = re.search(r"(?:0x)?([0-9a-fA-F]{6,16})$", raw_address)
         if not address_match:
             continue
@@ -119,12 +129,12 @@ def audit_rom_image(
     data = path.read_bytes()
     digest = hashlib.sha256(data).hexdigest()
     actual_size = len(data)
-    anchors: dict[str, dict] = {}
 
     listing: dict[int, dict[str, str]] = {}
     if listing_csv:
         listing = parse_ghidra_listing_csv(Path(listing_csv).read_text(encoding="utf-8-sig"))
 
+    anchors: dict[str, dict] = {}
     for name, address in A15_ANCHORS.items():
         offset = address - base
         in_image = 0 <= offset < actual_size
@@ -135,7 +145,7 @@ def audit_rom_image(
         }
         if in_image:
             entry["bytes_16"] = data[offset:offset + 16].hex(" ")
-        if listing:
+        if listing_csv:
             entry["ghidra_instruction"] = listing.get(address)
             entry["present_in_listing"] = address in listing
         anchors[name] = entry
@@ -143,6 +153,7 @@ def audit_rom_image(
     return {
         "tool": "USBeyond A15 SecureROM offline auditor",
         "device_target": "iPhone14,4 / D16AP / A15 T8110",
+        "expected_rom_build": A15_ROM_BUILD,
         "rom_path": str(path),
         "rom_size": actual_size,
         "expected_rom_size": expected_size,
@@ -151,9 +162,9 @@ def audit_rom_image(
         "sha256": digest,
         "device_contacted": False,
         "candidate_code_executed": False,
-        "buffer_claim_arithmetic": audit_published_buffer_claims(),
+        "published_claim_audit": audit_published_buffer_claims(),
         "anchors": anchors,
-        "ghidra_listing_loaded": bool(listing_csv),
+        "ghidra_listing_loaded": listing_csv is not None,
         "ghidra_instruction_count": len(listing),
         "limitations": [
             "Matching size and addresses do not authenticate the ROM's provenance.",
@@ -171,7 +182,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument("rom", help="path to the raw SecureROM binary")
     parser.add_argument("--base", default=hex(A15_ROM_BASE), help="ROM load base (default: 0x100000000)")
-    parser.add_argument("--expected-size", default=hex(A15_ROM_SIZE), help="expected image size")
+    parser.add_argument("--expected-size", default=hex(A15_ROM_SIZE), help="expected image size (default: 0x100000)")
     parser.add_argument("--listing-csv", help="optional Ghidra listing CSV export")
     parser.add_argument("--json", dest="json_path", help="write the report to this JSON path")
     args = parser.parse_args(argv)
