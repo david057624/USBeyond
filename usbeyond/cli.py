@@ -37,6 +37,8 @@ def main(argv: list[str] | None = None) -> int:
     scan_parser = sub.add_parser("scan", help="inventory USB devices")
     scan_parser.add_argument("--all", action="store_true", help="show all devices, not only likely Apple-related matches")
     scan_parser.add_argument("--json", metavar="PATH", help="also save the full report as JSON")
+    dfu_info_parser = sub.add_parser("dfu-info", help="read Apple DFU identity using irecovery -q; sensitive IDs are redacted")
+    dfu_info_parser.add_argument("--json", metavar="PATH", help="save the redacted identity report as JSON")
     review_parser = sub.add_parser("review-iboot-poc", help="statically review an iBoot PoC source file without executing it")
     review_parser.add_argument("source", help="path to candidate C/C++ source file")
     review_parser.add_argument("--device-ios", default="27.0", help="target iOS version for comparison (default: 27.0)")
@@ -63,6 +65,19 @@ def main(argv: list[str] | None = None) -> int:
     if command == "profile":
         _print_profile()
         return 0
+    if command == "dfu-info":
+        from .dfu_info import query_dfu_identity, write_report
+        try:
+            report = query_dfu_identity()
+            rendered = json.dumps(report, indent=2)
+            print(rendered)
+            if args.json:
+                path = write_report(report, args.json)
+                print(f"Redacted DFU identity report saved to: {path}")
+            return 0
+        except (OSError, RuntimeError, ValueError) as exc:
+            print(f"DFU identity query failed: {exc}")
+            return 1
     if command == "review-iboot-poc":
         from .iboot_review import review_iboot_poc_file
         try:
