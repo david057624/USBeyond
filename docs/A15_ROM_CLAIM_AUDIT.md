@@ -127,6 +127,16 @@ The reinitialisation paths decode as follows:
 
 These are real state-machine gates, but their existence does not show that a transfer-buffer overflow can modify them. The published chain still needs a demonstrated write into the control structure. The event-loop dispatch also is not a plain unauthenticated indirect branch: the selected handler pointer is authenticated before the call.
 
+### 6. USBurst's DWC3 premise is unsupported for this target
+
+The iPhone 13 mini uses a Lightning connector with USB 2.0 signalling. Apple's Lightning-to-USB cable specification identifies it as a USB 2 cable. The public Apple Silicon DWC3 binding describes DWC3 controllers for Type-C ports and lists T8103, T8112, T6000, and T6020 compatibles; it does not list T8110 as a DWC3 controller compatible.
+
+This does not mathematically prove that no DWC3 IP exists anywhere in the T8110 SoC, but it means USBurst's A15 DWC3 debug-FIFO/MMIO assumptions have no public hardware evidence. Until the actual T8110 USB controller identity, register map, and firmware are established, the DWC3 patch path should be treated as unsupported. The repository's vendor memory-read/write requests are also not shown to exist in Apple's DFU protocol.
+
+References:
+- Apple Lightning-to-USB cable specifications: https://www.apple.com/uk/shop/product/muqw3zm/a/lightning-to-usb-cable-1m
+- Apple Silicon DWC3 binding discussion: https://lore-kernel.gnuweeb.org/asahi/20250906-atcphy-6-17-v2-6-52c348623ef6%40kernel.org/T/
+
 ## Consequence for the published exploit claim
 
 The public notes describe `0x1FC022000` as the 0x800-byte download buffer and treat `0x1FC022DA0`, `0x570`, and `0x580` as fields reachable by overflowing that buffer. The disassembly shows that interpretation is wrong: `0x1FC022000` is the control-block base; the endpoint buffer is separately allocated and its pointer is stored at `0xDA8`.
