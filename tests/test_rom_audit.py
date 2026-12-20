@@ -30,6 +30,9 @@ class RomAuditTests(unittest.TestCase):
         self.assertTrue(result["event_loop_dispatch_uses_pointer_authentication"])
         self.assertIn("0x100013FF0", result["observed_direct_da0_references"]["writer"])
         self.assertEqual(len(result["observed_direct_da0_references"]["readers"]), 2)
+        race = result["candidate_check_use_race"]
+        self.assertTrue(race["validated_pointer_and_copied_pointer_are_reloaded_separately"])
+        self.assertEqual(race["status"], "CANDIDATE_REQUIRES_CONCURRENCY_PROOF")
         self.assertEqual(result["status"], "PUBLISHED_LAYOUT_INTERPRETATION_CONTRADICTED")
 
     def test_parses_ghidra_csv_with_ram_prefix(self):
