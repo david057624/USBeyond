@@ -137,6 +137,16 @@ References:
 - Apple Lightning-to-USB cable specifications: https://www.apple.com/uk/shop/product/muqw3zm/a/lightning-to-usb-cable-1m
 - Apple Silicon DWC3 binding discussion: https://lore-kernel.gnuweeb.org/asahi/20250906-atcphy-6-17-v2-6-52c348623ef6%40kernel.org/T/
 
+### 7. SET_DESCRIPTOR is routed to the unsupported-request path
+
+The USB standard-request dispatcher begins at `0x100013470`. It reads the `bRequest` field, subtracts one, and indexes the relative jump table at `0x100013BDC`.
+
+For `SET_DESCRIPTOR`, `bRequest = 7`, so the table index is 6. Entry 6 resolves to `0x100013B74`, the unsupported-request/error handler (which calls the USB error/status routine at `0x100012D98` before returning). The USBurst C PoC sends request 7, so its claimed descriptor-overflow path is not supported by this dispatcher.
+
+The descriptor-construction routine at `0x1000130F4` builds descriptor output from internal tables registered in the DFU/USB context. Its copy lengths are derived from those internal entries; this is not evidence of a host-supplied descriptor being copied into a fixed 256-byte parser buffer.
+
+This finding is scoped to the standard-request dispatcher examined in this SecureROM build. It does not rule out a separate parser reachable through another request class, but USBurst's specific `SET_DESCRIPTOR` route is contradicted by the dispatch table.
+
 ## Consequence for the published exploit claim
 
 The public notes describe `0x1FC022000` as the 0x800-byte download buffer and treat `0x1FC022DA0`, `0x570`, and `0x580` as fields reachable by overflowing that buffer. The disassembly shows that interpretation is wrong: `0x1FC022000` is the control-block base; the endpoint buffer is separately allocated and its pointer is stored at `0xDA8`.
