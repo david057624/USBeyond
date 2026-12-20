@@ -57,7 +57,24 @@ At `0x1000142E4`:
 
 The range validator at `0x10000AB5C` checks the range flag at `0x1FC0218E6`. A set bit bypasses that software range check, but this alone does not prove that an arbitrary destination is writable or that immutable SecureROM code can be modified.
 
-### 4. The 0x570 / 0x580 / 0xD81 fields are control-flow gates, not buffer contents
+### 4. A separate check/use race is visible in the copy path
+
+The instructions at `0x100014360` expose a more interesting candidate than the claimed linear buffer overflow:
+
+1. `0x100014364`: load the destination pointer from `0xDA0`.
+2. `0x100014368`: add the current `bytes_received` offset.
+3. `0x100014374`: call the SRAM range validator with that computed address and the incoming length.
+4. `0x100014384`: reload the destination pointer from `0xDA0`.
+5. `0x100014388`: reload `bytes_received`.
+6. `0x100014398`: call `memcpy` using the newly loaded pointer and offset.
+
+The address and offset used for the copy are therefore not the same register values that were checked. If another execution context can change `0xDA0` or `0xD8C` between the validator returning and the later loads, the copy may use a different destination or offset from the one validated.
+
+**This is a genuine code-level check/use discrepancy, but not yet a demonstrated exploit.** The missing proof is whether a host-controlled USB event can cause `dfu_recv_setup` or another writer to run concurrently in that narrow window. We also need to establish what pointer values the caller can supply and whether the relevant callbacks can be re-entered while the copy callback is executing.
+
+This candidate should be investigated before discarding the T8110 DFU path. It is distinct from the unsupported claim that resetting `bytes_received` alone creates a 0x5A8-byte overflow.
+
+### 5. The 0x570 / 0x580 / 0xD81 fields are control-flow gates, not buffer contents
 
 The static control structure contains:
 - `0x570`: reinitialisation flag;
