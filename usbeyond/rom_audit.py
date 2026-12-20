@@ -40,6 +40,7 @@ A15_ANCHORS = {
     "usb_standard_request_dispatch": 0x100013470,
     "usb_unsupported_request_handler": 0x100013B74,
     "usb_standard_request_jump_table": 0x100013BDC,
+    "memcpy": 0x100016E90,
     "dfu_recv_setup": 0x100013FD0,
     "dfu_recv_setup_caller": 0x100002140,
     "staging_capacity_calculator": 0x100008160,
@@ -308,6 +309,17 @@ def audit_rom_image(
         "static_reference_scan": {
             "dfu_recv_setup_direct_bl_callers": [
                 hex(address) for address in find_aarch64_bl_xrefs(data, A15_ANCHORS["dfu_recv_setup"], base)
+            ],
+            "memcpy_direct_bl_callers": [
+                hex(address) for address in find_aarch64_bl_xrefs(data, A15_ANCHORS["memcpy"], base)
+            ],
+            "memcpy_callers_usb_region": [
+                hex(address) for address in find_aarch64_bl_xrefs(data, A15_ANCHORS["memcpy"], base)
+                if 0x100012000 <= address < 0x100015000
+            ],
+            "memcpy_callers_img4_region": [
+                hex(address) for address in find_aarch64_bl_xrefs(data, A15_ANCHORS["memcpy"], base)
+                if 0x100006000 <= address < 0x100008000
             ],
             "da0_offset_direct_references": find_aarch64_unsigned_immediate_refs(data, 0xDA0),
             "range_flag_offset_direct_references": find_aarch64_unsigned_immediate_refs(data, 0x8E6),
