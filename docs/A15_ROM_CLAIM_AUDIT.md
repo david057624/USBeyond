@@ -175,7 +175,7 @@ The auditor:
 - hashes the local ROM and checks its expected size;
 - maps relevant function addresses to ROM offsets and records their bytes;
 - optionally matches anchor addresses against a Ghidra CSV listing;
-- scans AArch64 direct `BL` call sites and unsigned-immediate `LDR/STR` references for the DFU pointer fields;
+- scans AArch64 direct `BL` call sites, inventories `memcpy` callers, and finds unsigned-immediate `LDR/STR` references for the DFU pointer fields;
 - emits the corrected control-block/buffer interpretation and the current claim assessment.
 
 The reference scan is syntactic, not a full disassembler: it can miss indirect calls, computed addresses, pair operations, and aliases. It is intended to narrow Ghidra review, not replace it.
