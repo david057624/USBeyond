@@ -29,11 +29,16 @@ A15_ENDPOINT_BUFFER_PTR_FIELD = A15_DFU_CONTROL_BASE + 0xDA8
 
 A15_ANCHORS = {
     "dfu_pool_init": 0x10000C2B8,
+    "range_flag_init": 0x10000A900,
+    "sram_range_setter": 0x10000AA90,
+    "range_flag_reader": 0x10000AB74,
     "dfu_event_loop_tick": 0x10000C4B4,
     "dfu_reinit": 0x10000C440,
     "dfu_teardown": 0x10000C54C,
     "sram_range_validator": 0x10000AB5C,
     "dfu_recv_setup": 0x100013FD0,
+    "dfu_recv_setup_caller": 0x100002140,
+    "staging_capacity_calculator": 0x100008160,
     "dfu_endpoint_setup": 0x100014054,
     "dfu_control_request_handler": 0x10001412C,
     "dfu_download_data_callback": 0x1000142E4,
@@ -93,6 +98,16 @@ def audit_published_buffer_claims() -> dict:
             "validated_pointer_and_copied_pointer_are_reloaded_separately": True,
             "status": "CANDIDATE_REQUIRES_CONCURRENCY_PROOF",
             "required_condition": "A second execution context must change the DA0 destination pointer or D8C bytes_received value after validation and before memcpy.",
+        },
+        "range_bypass_flag": {
+            "address": "0x1FC0218E6",
+            "bit": 0,
+            "read_by": "0x10000AB74",
+            "validator_bypasses_bounds_when_set": True,
+            "sram_range_setter_also_returns_early_when_set": True,
+            "runtime_value_on_iPhone14_4": "UNKNOWN",
+            "direct_writer_identified_in_static_scan": False,
+            "note": "CPFM 0x03 is standard production fusing; it does not by itself prove this SRAM flag is set on the target.",
         },
         "status": "PUBLISHED_LAYOUT_INTERPRETATION_CONTRADICTED",
         "explanation": (
