@@ -78,6 +78,26 @@ def find_aarch64_bl_xrefs(data: bytes, target: int, base: int = A15_ROM_BASE) ->
     return callers
 
 
+def decode_relative_jump_table(
+    data: bytes,
+    table_address: int,
+    count: int,
+    base: int = A15_ROM_BASE,
+) -> list[int]:
+    """Decode a table of signed 32-bit offsets relative to the table base."""
+    if count < 0:
+        raise ValueError("count must be non-negative")
+    start = table_address - base
+    if start < 0 or start + count * 4 > len(data):
+        raise ValueError("jump table lies outside the supplied image")
+    targets: list[int] = []
+    for index in range(count):
+        entry_offset = start + index * 4
+        displacement = int.from_bytes(data[entry_offset:entry_offset + 4], "little", signed=True)
+        targets.append(table_address + displacement)
+    return targets
+
+
 def find_aarch64_unsigned_immediate_refs(data: bytes, byte_offset: int) -> list[dict[str, Any]]:
     """Find syntactic LDR/STR references using a matching unsigned immediate offset."""
     specs = (
@@ -162,12 +182,18 @@ def audit_published_buffer_claims() -> dict:
         "usb_descriptor_claim_audit": {
             "standard_request_dispatch": "0x100013470",
             "jump_table": "0x100013BDC",
+            "jump_table_entries": [
+                hex(target) for target in decode_relative_jump_table(data, 0x100013BDC, 11, base)
+            ],
             "set_descriptor_brequest": 7,
             "set_descriptor_table_index": 6,
-            "set_descriptor_target": "0x100013B74",
+            "set_descriptor_target": hex(decode_relative_jump_table(data, 0x100013BDC, 11, base)[6]),
             "target_behavior": "unsupported-request/error handler",
             "descriptor_builder_uses_internal_tables": True,
-            "usb_burst_set_descriptor_overflow_supported_by_this_path": False,
+            "usb_burst_set_descriptor_overflow_supported_by_this_path": (
+                decode_relative_jump_table(data, 0x100013BDC, 11, base)[6]
+                == A15_ANCHORS["usb_unsupported_request_handler"]
+            ) is False,
         },
         "status": "PUBLISHED_LAYOUT_INTERPRETATION_CONTRADICTED",
         "explanation": (
