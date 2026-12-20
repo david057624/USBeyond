@@ -37,7 +37,7 @@ class RomAuditTests(unittest.TestCase):
         self.assertTrue(race["validated_pointer_and_copied_pointer_are_reloaded_separately"])
         self.assertEqual(race["status"], "CANDIDATE_REQUIRES_CONCURRENCY_PROOF")
         self.assertEqual(result["range_bypass_flag"]["runtime_value_on_iPhone14_4"], "UNKNOWN")
-        self.assertFalse(result["range_bypass_flag"]["direct_writer_identified_in_static_scan"])
+        self.assertIn("not identified", result["range_bypass_flag"]["direct_writer_status"])
         descriptor = result["usb_descriptor_claim_audit"]
         self.assertEqual(descriptor["set_descriptor_target"], "0x100013B74")
         self.assertFalse(descriptor["usb_burst_set_descriptor_overflow_supported_by_this_path"])
