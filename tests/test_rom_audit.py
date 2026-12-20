@@ -5,6 +5,9 @@ from pathlib import Path
 from usbeyond.rom_audit import (
     A15_DA0_FIELD,
     A15_DFU_CONTROL_BASE,
+    A15_DFU_ENDPOINT_INIT_FLAG,
+    A15_DFU_POOL_POINTER,
+    A15_DFU_REINIT_FLAG,
     A15_ENDPOINT_BUFFER_PTR_FIELD,
     audit_published_buffer_claims,
     audit_rom_image,
@@ -16,11 +19,15 @@ class RomAuditTests(unittest.TestCase):
     def test_control_block_is_not_the_allocated_endpoint_buffer(self):
         result = audit_published_buffer_claims()
         self.assertEqual(result["static_control_block_base"], hex(A15_DFU_CONTROL_BASE))
+        self.assertEqual(result["control_block_fields"]["reinit_flag_0x570"], hex(A15_DFU_REINIT_FLAG))
+        self.assertEqual(result["control_block_fields"]["pool_pointer_0x580"], hex(A15_DFU_POOL_POINTER))
+        self.assertEqual(result["control_block_fields"]["endpoint_init_flag_0xD81"], hex(A15_DFU_ENDPOINT_INIT_FLAG))
         self.assertEqual(result["da0_pointer_field_address"], hex(A15_DA0_FIELD))
         self.assertEqual(result["endpoint_buffer_pointer_field_address"], hex(A15_ENDPOINT_BUFFER_PTR_FIELD))
         self.assertFalse(result["control_block_base_is_the_allocated_buffer"])
         self.assertTrue(result["actual_endpoint_buffer_is_separately_allocated"])
         self.assertFalse(result["toctou_reset_alone_proves_out_of_bounds_copy"])
+        self.assertTrue(result["event_loop_dispatch_uses_pointer_authentication"])
         self.assertEqual(result["status"], "PUBLISHED_LAYOUT_INTERPRETATION_CONTRADICTED")
 
     def test_parses_ghidra_csv_with_ram_prefix(self):
@@ -42,6 +49,7 @@ class RomAuditTests(unittest.TestCase):
         self.assertTrue(report["rom_size_matches_expected"])
         self.assertFalse(report["device_contacted"])
         self.assertTrue(report["anchors"]["rsa_pkcs1_verify"]["inside_image"])
+        self.assertTrue(report["anchors"]["dfu_teardown"]["inside_image"])
 
 
 if __name__ == "__main__":
