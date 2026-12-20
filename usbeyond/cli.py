@@ -47,6 +47,16 @@ def main(argv: list[str] | None = None) -> int:
     rom_parser.add_argument("--expected-size", default="0x100000", help="expected image size")
     rom_parser.add_argument("--listing-csv", help="optional Ghidra listing CSV export")
     rom_parser.add_argument("--json", metavar="PATH", help="save the audit report as JSON")
+    race_parser = sub.add_parser("dfu-race-model", help="model the candidate DFU GETSTATUS check/use interleaving offline")
+    race_parser.add_argument("--destination-base", default="0x0ff0")
+    race_parser.add_argument("--bytes-received", default="0x10")
+    race_parser.add_argument("--limit", default="0x800")
+    race_parser.add_argument("--length", default="0x20")
+    race_parser.add_argument("--allowed-start", default="0x1000")
+    race_parser.add_argument("--allowed-end", default="0x2000")
+    race_parser.add_argument("--dfu-state", default="7")
+    race_parser.add_argument("--interleave-getstatus", action="store_true", help="simulate GETSTATUS resetting bytes_received between check and copy")
+    race_parser.add_argument("--json", metavar="PATH", help="save the model result as JSON")
     args = parser.parse_args(argv)
 
     command = args.command or "scan"
@@ -87,6 +97,30 @@ def main(argv: list[str] | None = None) -> int:
             return 0
         except (OSError, ValueError) as exc:
             print(f"ROM audit failed: {exc}")
+            return 1
+    if command == "dfu-race-model":
+        from .dfu_race_model import simulate_dfu_copy
+        try:
+            result = simulate_dfu_copy(
+                destination_base=int(args.destination_base, 0),
+                bytes_received=int(args.bytes_received, 0),
+                transfer_limit=int(args.limit, 0),
+                chunk_length=int(args.length, 0),
+                allowed_start=int(args.allowed_start, 0),
+                allowed_end_exclusive=int(args.allowed_end, 0),
+                dfu_state=int(args.dfu_state, 0),
+                interleave_getstatus=args.interleave_getstatus,
+            )
+            rendered = json.dumps(result.to_dict(), indent=2)
+            print(rendered)
+            if args.json:
+                path = Path(args.json)
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text(rendered + "\n", encoding="utf-8")
+                print(f"DFU race model report saved to: {path}")
+            return 0
+        except (OSError, ValueError) as exc:
+            print(f"DFU race model failed: {exc}")
             return 1
     try:
         report = scan_usb()
