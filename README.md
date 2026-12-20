@@ -25,7 +25,7 @@ A PC-powered research project inspired by usbliter8, focused on investigating wh
 - Read-only downgrade preflight for iOS 17.3.1 (21D61), including firmware identity, third-party signing-index lookup, and SHSH2 file-presence checks.
 - JSON diagnostic reports.
 - Source-level audit of public A15 exploit claims (docs/A15_RESEARCH_AUDIT.md).
-- Offline A15 SecureROM image auditor with Ghidra CSV anchor matching (usbeyond/rom_audit.py).
+- Offline A15 SecureROM image auditor with Ghidra CSV anchor matching and ARM64 reference scanning (usbeyond/rom_audit.py).
 - Disassembly-backed review of the published T8110 DFU memory-layout and TOCTOU claims (docs/A15_ROM_CLAIM_AUDIT.md).
 - Offline model for the candidate DFU GETSTATUS check/use race (usbeyond/dfu_race_model.py).
 - Windows build workflow and automated tests.
