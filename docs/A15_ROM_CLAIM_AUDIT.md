@@ -203,4 +203,12 @@ The next static review is now focused on:
 3. The execution context of the DFU control and data callbacks, to determine whether GETSTATUS can actually interleave with the copy routine.
 4. Any indirect caller or alias that could change `0xDA0`; the direct call site found so far supplies the fixed staging base.
 
-The runtime value of the range-bypass flag on D16AP also remains unknown. Keep all tests offline/read-only until a concrete memory-safety violation is established.
+The runtime value of the range-bypass flag on D16AP also remains unknown. When the iPhone is next connected in DFU, the new read-only query can capture the public identity fields:
+
+```powershell
+py -m usbeyond dfu-info --json reports\d16ap-dfu-info.json
+```
+
+It invokes only `irecovery -q`, reports CPID/CPRV/CPFM/BDID and related non-unique fields, and redacts ECID/serial identifiers. This can confirm the target's reported CPFM but cannot directly read `0x1FC0218E6`.
+
+Keep all tests offline/read-only until a concrete memory-safety violation is established.
