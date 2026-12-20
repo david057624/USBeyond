@@ -135,10 +135,13 @@ def audit_published_buffer_claims(data: bytes | None = None, base: int = A15_ROM
     the actual image so the table is decoded from the supplied bytes.
     """
     if data is None:
-        data = bytearray(0x13BDC + 11 * 4)
+        table_address = 0x100013BDC
+        table_offset = table_address - base
+        if table_offset < 0:
+            raise ValueError("dispatcher table lies below the supplied image base")
+        data = bytearray(table_offset + 11 * 4)
         observed_offsets = (-0x6A4, -0x68, -0x43C, -0x68, -0x3F0,
                             -0x68, -0x68, -0x68, -0x3DC, -0x68, -0x380)
-        table_offset = 0x13BDC
         for index, displacement in enumerate(observed_offsets):
             start = table_offset + index * 4
             data[start:start + 4] = int(displacement).to_bytes(4, "little", signed=True)
