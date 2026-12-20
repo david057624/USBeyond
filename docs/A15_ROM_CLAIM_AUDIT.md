@@ -68,6 +68,8 @@ The static control structure contains:
 
 The actual 0x800-byte endpoint buffer is allocated separately. These fields are not offsets into that allocated buffer. The public notes describe the control-block base as the download-buffer base, which is the key memory-layout error.
 
+A targeted instruction-pattern scan of the full 1 MiB ROM found one direct store to the `0xDA0` pointer field: `0x100013FF0`, which stores incoming `x0` from `dfu_recv_setup`. Two direct reads were found: `0x100014250` in the control-request path and `0x100014364` in the data-copy path. This narrows the writer investigation to the caller that supplies `x0`; it is not yet a complete semantic cross-reference proof.
+
 The reinitialisation paths decode as follows:
 
 - `0x10000C440`: if the byte at control-block offset `0x570` is already set, it skips the USB/endpoint reinitialisation path. Otherwise it performs setup and sets the flag.
