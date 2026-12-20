@@ -189,11 +189,15 @@ def audit_published_buffer_claims() -> dict:
             "set_descriptor_table_index": 6,
             "set_descriptor_target": hex(decode_relative_jump_table(data, 0x100013BDC, 11, base)[6]),
             "target_behavior": "unsupported-request/error handler",
+            "set_descriptor_target_is_unsupported_handler": (
+                decode_relative_jump_table(data, 0x100013BDC, 11, base)[6]
+                == A15_ANCHORS["usb_unsupported_request_handler"]
+            ),
             "descriptor_builder_uses_internal_tables": True,
             "usb_burst_set_descriptor_overflow_supported_by_this_path": (
                 decode_relative_jump_table(data, 0x100013BDC, 11, base)[6]
-                == A15_ANCHORS["usb_unsupported_request_handler"]
-            ) is False,
+                != A15_ANCHORS["usb_unsupported_request_handler"]
+            ),
         },
         "status": "PUBLISHED_LAYOUT_INTERPRETATION_CONTRADICTED",
         "explanation": (
