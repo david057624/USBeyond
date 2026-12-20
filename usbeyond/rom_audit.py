@@ -56,6 +56,52 @@ def _parse_int(value: Any) -> int:
     return int(str(value).strip(), 0)
 
 
+def _sign_extend(value: int, bits: int) -> int:
+    sign = 1 << (bits - 1)
+    return (value ^ sign) - sign
+
+
+def find_aarch64_bl_xrefs(data: bytes, target: int, base: int = A15_ROM_BASE) -> list[int]:
+    """Find direct AArch64 BL instructions whose target matches the address."""
+    callers: list[int] = []
+    for offset in range(0, len(data) - 3, 4):
+        instruction = int.from_bytes(data[offset:offset + 4], "little")
+        if (instruction & 0xFC000000) != 0x94000000:
+            continue
+        displacement = _sign_extend(instruction & 0x03FFFFFF, 26) * 4
+        if base + offset + displacement == target:
+            callers.append(base + offset)
+    return callers
+
+
+def find_aarch64_unsigned_immediate_refs(data: bytes, byte_offset: int) -> list[dict[str, Any]]:
+    """Find syntactic LDR/STR references using a matching unsigned immediate offset."""
+    specs = (
+        ("LDR X", 0xFFC00000, 0xF9400000, 8),
+        ("STR X", 0xFFC00000, 0xF9000000, 8),
+        ("LDR W", 0xFFC00000, 0xB9400000, 4),
+        ("STR W", 0xFFC00000, 0xB9000000, 4),
+        ("LDRB", 0xFFC00000, 0x39400000, 1),
+        ("STRB", 0xFFC00000, 0x39000000, 1),
+        ("LDRH", 0xFFC00000, 0x79400000, 2),
+        ("STRH", 0xFFC00000, 0x79000000, 2),
+    )
+    references: list[dict[str, Any]] = []
+    for offset in range(0, len(data) - 3, 4):
+        instruction = int.from_bytes(data[offset:offset + 4], "little")
+        for name, mask, opcode, scale in specs:
+            if (instruction & mask) == opcode and ((instruction >> 10) & 0xFFF) * scale == byte_offset:
+                references.append({
+                    "file_offset": hex(offset),
+                    "instruction": hex(instruction),
+                    "operation": name,
+                    "base_register": (instruction >> 5) & 31,
+                    "target_register": instruction & 31,
+                })
+                break
+    return references
+
+
 def audit_published_buffer_claims() -> dict:
     """Check published names and bounds against the observed T8110 layout."""
     da0_offset = A15_DA0_FIELD - A15_DFU_CONTROL_BASE
@@ -215,6 +261,14 @@ def audit_rom_image(
         "device_contacted": False,
         "candidate_code_executed": False,
         "published_claim_audit": audit_published_buffer_claims(),
+        "static_reference_scan": {
+            "dfu_recv_setup_direct_bl_callers": [
+                hex(address) for address in find_aarch64_bl_xrefs(data, A15_ANCHORS["dfu_recv_setup"], base)
+            ],
+            "da0_offset_direct_references": find_aarch64_unsigned_immediate_refs(data, 0xDA0),
+            "range_flag_offset_direct_references": find_aarch64_unsigned_immediate_refs(data, 0x8E6),
+            "limitations": "Syntactic immediate-offset scan only; indirect calls, computed addresses, pair loads/stores, and aliases may be missed.",
+        },
         "anchors": anchors,
         "ghidra_listing_loaded": listing_csv is not None,
         "ghidra_instruction_count": len(listing),
