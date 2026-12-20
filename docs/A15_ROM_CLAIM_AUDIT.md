@@ -86,7 +86,7 @@ The offline model can demonstrate the logical mismatch:
 py -m usbeyond dfu-race-model --interleave-getstatus
 ```
 
-The default model uses a destination base just below an allowed range and an offset that initially moves the checked address inside the range. It is a deliberately constructed test case, **not evidence that the physical DFU caller supplies that pointer**.
+The default model now uses the observed destination base `0x1FC050000` and a representative staging envelope capped at `0x370000`. With GETSTATUS interleaved, the destination changes back to the beginning of that staging region but remains inside the modelled envelope. A separate unit test uses a deliberately out-of-range base to show the condition that would be required for a genuine range escape. The exact runtime validator bounds and whether the interleaving is schedulable remain unproven.
 
 The missing proof is whether a host-controlled GETSTATUS setup can run concurrently or re-enter the relevant callback during the narrow check/use window. We also need to establish the actual pointer values supplied to `dfu_recv_setup`, and whether the USB controller/interrupt path permits this interleaving. If callbacks are serialized, this candidate may not be exploitable.
 
@@ -103,7 +103,14 @@ The static control structure contains:
 
 The actual 0x800-byte endpoint buffer is allocated separately. These fields are not offsets into that allocated buffer. The public notes describe the control-block base as the download-buffer base, which is the key memory-layout error.
 
-A targeted instruction-pattern scan of the full 1 MiB ROM found one direct store to the `0xDA0` pointer field: `0x100013FF0`, which stores incoming `x0` from `dfu_recv_setup`. Two direct reads were found: `0x100014250` in the control-request path and `0x100014364` in the data-copy path. This narrows the writer investigation to the caller that supplies `x0`; it is not yet a complete semantic cross-reference proof.
+A targeted instruction-pattern scan of the full 1 MiB ROM found one direct store to the `0xDA0` pointer field: `0x100013FF0`, which stores incoming `x0` from `dfu_recv_setup`. Two direct reads were found: `0x100014250` in the control-request path and `0x100014364` in the data-copy path.
+
+The sole direct `BL` call site found for `dfu_recv_setup` is `0x100002140`. Its caller sets:
+- `x0 = 0x1FC050000` (fixed destination/staging base);
+- `x1 = x22` (the computed staging capacity);
+- `w2 = 1`.
+
+The value in `x22` comes from `0x100008160`, which derives available capacity from the memory-boundary register at `0x1FC020188` and caps it at `0x370000`. This strongly suggests that the destination pointer is a fixed staging-buffer base, not a host-selected arbitrary address. The direct-call scan is not a complete proof against indirect callers, but it materially weakens the arbitrary-pointer-overwrite theory.
 
 The reinitialisation paths decode as follows:
 
