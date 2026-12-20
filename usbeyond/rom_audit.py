@@ -127,8 +127,21 @@ def find_aarch64_unsigned_immediate_refs(data: bytes, byte_offset: int) -> list[
     return references
 
 
-def audit_published_buffer_claims() -> dict:
-    """Check published names and bounds against the observed T8110 layout."""
+def audit_published_buffer_claims(data: bytes | None = None, base: int = A15_ROM_BASE) -> dict:
+    """Check published names and bounds against the observed T8110 layout.
+
+    When called without an image, use the independently decoded dispatcher
+    table as a deterministic unit-test fixture. Production ROM audits pass
+    the actual image so the table is decoded from the supplied bytes.
+    """
+    if data is None:
+        data = bytearray(0x13BDC + 11 * 4)
+        observed_offsets = (-0x6A4, -0x68, -0x43C, -0x68, -0x3F0,
+                            -0x68, -0x68, -0x68, -0x3DC, -0x68, -0x380)
+        table_offset = 0x13BDC
+        for index, displacement in enumerate(observed_offsets):
+            start = table_offset + index * 4
+            data[start:start + 4] = int(displacement).to_bytes(4, "little", signed=True)
     da0_offset = A15_DA0_FIELD - A15_DFU_CONTROL_BASE
     endpoint_ptr_offset = A15_ENDPOINT_BUFFER_PTR_FIELD - A15_DFU_CONTROL_BASE
     return {
@@ -143,7 +156,9 @@ def audit_published_buffer_claims() -> dict:
             "endpoint_buffer_pointer_da8": hex(A15_ENDPOINT_BUFFER_PTR_FIELD),
         },
         "da0_pointer_field_offset_from_control_block": hex(da0_offset),
+        "da0_pointer_field_address": hex(A15_DA0_FIELD),
         "endpoint_buffer_pointer_field_offset_from_control_block": hex(endpoint_ptr_offset),
+        "endpoint_buffer_pointer_field_address": hex(A15_ENDPOINT_BUFFER_PTR_FIELD),
         "control_block_base_is_the_allocated_buffer": False,
         "actual_endpoint_buffer_is_separately_allocated": True,
         "published_buffer_base_label_is_incorrect": True,
@@ -305,7 +320,7 @@ def audit_rom_image(
         "sha256": digest,
         "device_contacted": False,
         "candidate_code_executed": False,
-        "published_claim_audit": audit_published_buffer_claims(),
+        "published_claim_audit": audit_published_buffer_claims(data, base),
         "static_reference_scan": {
             "dfu_recv_setup_direct_bl_callers": [
                 hex(address) for address in find_aarch64_bl_xrefs(data, A15_ANCHORS["dfu_recv_setup"], base)
