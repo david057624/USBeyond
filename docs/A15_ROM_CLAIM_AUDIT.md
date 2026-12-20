@@ -182,9 +182,20 @@ The reference scan is syntactic, not a full disassembler: it can miss indirect c
 
 The separate `dfu-race-model` command models the possible GETSTATUS interleaving and reports whether the address used for copying differs from the address validated earlier. Both tools are offline-only. They do not send USB requests, alter a device, or execute payloads.
 
-## Next disassembly targets
+## Preliminary triage of additional copy paths
 
 The direct-call scan identifies 89 calls to the ROM's `memcpy` implementation, including 18 in the USB-related address range and 5 in the IMG4-related range. These are triage targets, not vulnerability findings.
+
+| Address | Path inspected | Preliminary result |
+|---|---|---|
+| `0x1000130F4` | USB descriptor construction | Builds output from internal descriptor tables; not a host-supplied descriptor overflow. |
+| `0x1000148A0` | USB transfer routine | Performs length/capacity checks and checked pointer arithmetic before segmented copies. |
+| `0x100014AE8` | USB transfer routine | Performs transfer-size and buffer checks before copy operations. |
+| `0x100006CF0` | IMG4 buffer handling | Uses checked additions and range comparisons before the copy. |
+| `0x100006DF0` | IMG4 tag handling | Short fields are bounded; longer fields are passed through a length-validation helper before copying. |
+| `0x100006F28` | IMG4 field copy | Copy length is validated through the preceding parser path. |
+
+These are preliminary source-level observations, not a proof that the routines are free of bugs. The next step is to audit the helper contracts and all callers, not to assume a copy is safe merely because one caller has checks.
 
 The next static review is now focused on:
 1. The IMG4 parsing/copy paths around `0x100006324`, `0x100006B6C`, `0x100006CF0`, and `0x100006F28`, with attention to attacker-controlled lengths and pointer arithmetic.
