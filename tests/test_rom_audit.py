@@ -11,6 +11,7 @@ from usbeyond.rom_audit import (
     A15_ENDPOINT_BUFFER_PTR_FIELD,
     audit_published_buffer_claims,
     audit_rom_image,
+    decode_relative_jump_table,
     find_aarch64_bl_xrefs,
     find_aarch64_unsigned_immediate_refs,
     parse_ghidra_listing_csv,
@@ -51,6 +52,14 @@ class RomAuditTests(unittest.TestCase):
         parsed = parse_ghidra_listing_csv(listing)
         self.assertIn(0x10001412C, parsed)
         self.assertEqual(parsed[0x10001412C]["mnemonic"], "STP")
+
+    def test_decodes_relative_jump_table(self):
+        table_address = 0x100000100
+        entries = (0x20, -0x10)
+        table = b"".join(value.to_bytes(4, "little", signed=True) for value in entries)
+        data = bytes(0x100) + table
+        targets = decode_relative_jump_table(data, table_address, 2, base=0x100000000)
+        self.assertEqual(targets, [0x100000120, 0x1000000F0])
 
     def test_finds_direct_aarch64_bl_caller(self):
         pc_offset = 0x100
