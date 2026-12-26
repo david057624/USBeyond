@@ -28,6 +28,21 @@ It deliberately does not claim that Apple is signing a build. A matching identit
 - Investigate PC-host USB capabilities before designing around a microcontroller-dependent exploit implementation.
 - Never run an unreviewed exploit or restore script against the phone.
 
+## Reported post-boot kernel read/write capability (Terminus)
+
+A reported kernel read/write (KRW) primitive in an already-running iOS system is not equivalent to control of the pre-boot environment. Its release alone does not demonstrate that the iPhone 13 mini can be booted or restored to an unsigned firmware build from a PC.
+
+| Capability | USBeyond evidence |
+| --- | --- |
+| Normal host-side USB inventory | Implemented, read-only |
+| Local IPSW BuildManifest inspection | Implemented, read-only |
+| Terminus KRW on the target device/build | Reported externally; not independently reproduced by USBeyond |
+| Pre-boot execution or persistent boot-chain changes | Not demonstrated |
+| Apple restore authorization, SEP and baseband compatibility | Separate requirements; not established by KRW |
+| A successful PC-only downgrade | Not demonstrated |
+
+No Terminus code is included or executed by USBeyond. This entry records the capability distinction only. The existing application remains read-only, and a device-specific support claim requires reproducible evidence. A reported KRW primitive must not be presented as a working downgrade or restore path.
+
 ## Current conclusion
 
 USBeyond cannot currently downgrade this A15 device to iOS 17.3.1. It has no demonstrated A15 BootROM exploit, PC-side low-level USB transport, restore-signing bypass, or restore implementation. The existing tools collect local evidence and inspect firmware metadata; they do not remove Apple's signing requirements.
